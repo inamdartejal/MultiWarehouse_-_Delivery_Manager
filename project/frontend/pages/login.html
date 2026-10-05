@@ -48,6 +48,8 @@
         localStorage.setItem('role', data.role);
         localStorage.setItem('userId', data.userId);
         localStorage.setItem('userName', data.name);
+        localStorage.setItem('userEmail', data.email || email);
+        localStorage.setItem('warehouseId', data.warehouseId || 1);
         const roleMap = {
           admin: 'admin-panel.html',
           manager: 'manager-panel.html',

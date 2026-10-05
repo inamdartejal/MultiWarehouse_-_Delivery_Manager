@@ -34,7 +34,7 @@ public class AdminHandler implements HttpHandler {
     }
 
     private void handleGetUsers(HttpExchange ex, User user) throws IOException {
-        // Admin or Manager can view users list (needed by Manager to assign tasks/deliveries)
+        // Admin or Manager can view users list (needed by Manager to assign tasks/deliveries/review workers)
         if (!"admin".equalsIgnoreCase(user.role) && !"manager".equalsIgnoreCase(user.role)) {
             BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin or Manager only\"}");
             return;
@@ -50,16 +50,21 @@ public class AdminHandler implements HttpHandler {
     }
 
     private void handleCreateUser(HttpExchange ex, User user) throws IOException {
-        if (!"admin".equalsIgnoreCase(user.role)) {
-            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin only\"}");
-            return;
-        }
-
         String body = BaseHandler.readBody(ex);
         String name = BaseHandler.extract(body, "name").trim();
         String email = BaseHandler.extract(body, "email").trim();
         String password = BaseHandler.extract(body, "password").trim();
         String role = BaseHandler.extract(body, "role").trim().toLowerCase();
+        int warehouseId = BaseHandler.extractInt(body, "warehouseId", 1);
+
+        // Permissions: Admin can create any user; Manager can register worker users
+        boolean isAdmin = "admin".equalsIgnoreCase(user.role);
+        boolean isManagerCreatingWorker = "manager".equalsIgnoreCase(user.role) && "worker".equalsIgnoreCase(role);
+
+        if (!isAdmin && !isManagerCreatingWorker) {
+            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin only, or Manager registering workers\"}");
+            return;
+        }
 
         if (name.isEmpty() || email.isEmpty() || password.isEmpty() || role.isEmpty()) {
             BaseHandler.sendResponse(ex, 400, "{\"error\":\"All fields (name, email, password, role) are required\"}");
@@ -81,7 +86,7 @@ public class AdminHandler implements HttpHandler {
             }
         }
 
-        User newUser = new User(DataStore.nextUserId++, name, email, password, role);
+        User newUser = new User(DataStore.nextUserId++, name, email, password, role, warehouseId);
         DataStore.users.add(newUser);
         DataStore.userMap.put(newUser.id, newUser);
         DataStore.saveUsers();

@@ -1,1 +1,9 @@
-id,orderId,workerId,type,status
+id,orderId,workerId,status,notes
+1,1,3,DONE,Shelf A-1
+2,1,3,DONE,Dock 2
+3,2,3,DONE,Packaged
+4,6,3,REJECTED,Forklift maintenance in aisle
+5,6,3,DONE,Check seals
+6,7,3,REJECTED,Forklift maintenance in aisle
+7,7,3,DONE,Check seals
+8,4,3,DONE,

@@ -51,4 +51,7 @@ button.logout-btn { background: #e74c3c; }
 .status-DELIVERED { color: #27ae60; font-weight: bold; }
 .status-IN_PROGRESS { color: #e67e22; font-weight: bold; }
 .status-DONE { color: #27ae60; font-weight: bold; }
+.status-REJECTED { color: #c0392b; font-weight: bold; }
 .status-IN_TRANSIT { color: #2980b9; font-weight: bold; }
+
+.low-stock { color: #c0392b; font-weight: bold; }

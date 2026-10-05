@@ -81,8 +81,14 @@ public class DeliveryHandler implements HttpHandler {
         Delivery d = new Delivery(DataStore.nextDeliveryId++, orderId, partnerId, "ASSIGNED");
         DataStore.deliveries.add(d);
         DataStore.deliveryMap.put(d.id, d);
-        DataStore.saveDeliveries();
 
+        Order o = DataStore.orderMap.get(orderId);
+        if (o != null) {
+            o.status = "OUT_FOR_DELIVERY";
+            DataStore.saveOrders();
+        }
+
+        DataStore.saveDeliveries();
         BaseHandler.sendResponse(ex, 201, d.toJSON());
     }
 
@@ -108,12 +114,14 @@ public class DeliveryHandler implements HttpHandler {
 
         d.status = newStatus;
 
-        if ("DELIVERED".equalsIgnoreCase(newStatus)) {
-            Order o = DataStore.orderMap.get(d.orderId);
-            if (o != null) {
-                o.status = "DELIVERED";
-                DataStore.saveOrders();
+        Order ord = DataStore.orderMap.get(d.orderId);
+        if (ord != null) {
+            if ("DELIVERED".equalsIgnoreCase(newStatus)) {
+                ord.status = "DELIVERED";
+            } else {
+                ord.status = "OUT_FOR_DELIVERY";
             }
+            DataStore.saveOrders();
         }
 
         DataStore.saveDeliveries();

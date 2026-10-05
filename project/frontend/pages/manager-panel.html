@@ -13,7 +13,8 @@
   <div class="container">
     <div class="tabs">
       <button class="tab-btn active" onclick="showTab('inventory', this)">Inventory</button>
-      <button class="tab-btn" onclick="showTab('tasks', this)">Assign Tasks</button>
+      <button class="tab-btn" onclick="showTab('tasks', this)">Assign Orders</button>
+      <button class="tab-btn" onclick="showTab('workers', this)">Workers</button>
       <button class="tab-btn" onclick="showTab('delivery', this)">Assign Delivery</button>
     </div>
 
@@ -26,50 +27,92 @@
         <tbody id="inventoryTable"></tbody>
       </table>
 
-      <form id="updateStockForm" style="display:none;">
-        <h3>Update Stock for: <span id="stockProductName"></span></h3>
-        <input type="hidden" id="stockProductId">
-        <label>New Stock Quantity</label>
-        <input type="number" id="newStockQty" min="0" required>
-        <button type="submit" class="green">Update Stock</button>
-        <button type="button" onclick="document.getElementById('updateStockForm').style.display='none'">Cancel</button>
+      <!-- Edit Product Form (All fields editable) -->
+      <form id="editProductForm" style="display:none;">
+        <h3>Edit Product #<span id="editPidDisplay"></span></h3>
+        <input type="hidden" id="editPid">
+        <label>Product Name</label>
+        <input type="text" id="editName" required>
+        <label>Category</label>
+        <input type="text" id="editCategory" required>
+        <label>Price (₹)</label>
+        <input type="number" id="editPrice" step="0.01" required>
+        <label>Stock Quantity</label>
+        <input type="number" id="editStock" min="0" required>
+        <label>Warehouse ID</label>
+        <input type="number" id="editWh" min="1" required>
+        <button type="submit" class="green">Update Product</button>
+        <button type="button" onclick="document.getElementById('editProductForm').style.display='none'">Cancel</button>
+      </form>
+
+      <!-- Add New Product Form -->
+      <form id="addProductForm">
+        <h3>Add New Product</h3>
+        <label>Product Name</label>
+        <input type="text" id="addName" placeholder="Product name" required>
+        <label>Category</label>
+        <input type="text" id="addCategory" placeholder="e.g. Electronics, Tools" required>
+        <label>Price (₹)</label>
+        <input type="number" id="addPrice" step="0.01" placeholder="0.00" required>
+        <label>Initial Stock Quantity</label>
+        <input type="number" id="addStock" min="0" value="10" required>
+        <label>Warehouse ID</label>
+        <input type="number" id="addWh" min="1" value="1" required>
+        <button type="submit" class="green">Add Product</button>
       </form>
     </div>
 
-    <!-- TAB 2: Assign Tasks -->
+    <!-- TAB 2: Assign Orders -->
     <div id="tab-tasks" class="tab-content">
-      <h2>Assign Warehouse Tasks</h2>
+      <h2>Assign Orders to Workers</h2>
       <div id="taskMsg"></div>
 
-      <h3>Orders Needing Attention (Pending / Assigned)</h3>
-      <table>
-        <thead><tr><th>Order ID</th><th>Customer ID</th><th>Product ID</th><th>Qty</th><th>Status</th><th>Address</th><th>Date</th></tr></thead>
-        <tbody id="pendingOrdersTable"></tbody>
-      </table>
-
+      <!-- Assign Order Form -->
       <form id="assignTaskForm">
-        <h3>Create & Assign Task</h3>
-        <label>Select Order</label>
+        <h3>Assign Pending Order</h3>
+        <label>Select Pending Order</label>
         <select id="taskOrderId" required></select>
+
         <label>Select Warehouse Worker</label>
         <select id="taskWorkerId" required></select>
-        <label>Task Type</label>
-        <select id="taskType" required>
-          <option value="PICK">PICK (Find item on shelves)</option>
-          <option value="PACK">PACK (Box up item)</option>
-          <option value="SHIP">SHIP (Move to dispatch dock)</option>
-        </select>
-        <button type="submit" class="green">Assign Task</button>
+
+        <label>Notes / Instructions</label>
+        <input type="text" id="taskNotes" placeholder="e.g. Shelf location or special care">
+
+        <button type="submit" class="green">Assign Order to Worker</button>
       </form>
 
-      <h3>All Tasks</h3>
+      <h3>All Assigned Orders</h3>
       <table>
-        <thead><tr><th>Task ID</th><th>Order ID</th><th>Worker</th><th>Type</th><th>Status</th></tr></thead>
+        <thead><tr><th>Task ID</th><th>Order ID</th><th>Assigned Worker</th><th>Order Status</th><th>Notes</th></tr></thead>
         <tbody id="allTasksTable"></tbody>
       </table>
     </div>
 
-    <!-- TAB 3: Assign Delivery -->
+    <!-- TAB 3: Workers -->
+    <div id="tab-workers" class="tab-content">
+      <h2>Worker Management</h2>
+      <div id="workerMsg"></div>
+
+      <h3>Registered Warehouse Workers</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Active Tasks</th></tr></thead>
+        <tbody id="workersTable"></tbody>
+      </table>
+
+      <form id="addWorkerForm">
+        <h3>Register New Worker</h3>
+        <label>Full Name</label>
+        <input type="text" id="newWorkerName" placeholder="Worker name" required>
+        <label>Email</label>
+        <input type="email" id="newWorkerEmail" placeholder="worker@warehouse.com" required>
+        <label>Password</label>
+        <input type="password" id="newWorkerPassword" value="worker123" required>
+        <button type="submit" class="green">Add Worker</button>
+      </form>
+    </div>
+
+    <!-- TAB 4: Assign Delivery -->
     <div id="tab-delivery" class="tab-content">
       <h2>Assign Delivery to Partner</h2>
       <div id="deliveryMsg"></div>
@@ -108,6 +151,7 @@
 
     let allUsers = [];
     let allProducts = [];
+    let allTasks = [];
 
     function showTab(name, btn) {
       document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
@@ -116,6 +160,7 @@
       btn.classList.add('active');
       if (name === 'inventory') loadInventory();
       if (name === 'tasks') loadTasksTab();
+      if (name === 'workers') loadWorkersTab();
       if (name === 'delivery') loadDeliveryTab();
     }
 
@@ -129,10 +174,10 @@
       try {
         const res = await fetch(API + '/users', { headers: { Authorization: token } });
         allUsers = await res.json();
-      } catch (e) { console.error('Error fetching users', e); }
+      } catch (e) {}
     }
 
-    // ── INVENTORY TAB ──
+    // ── INVENTORY TAB (Edit All Fields & Add Product) ──
     async function loadInventory() {
       try {
         const res = await fetch(API + '/products', { headers: { Authorization: token } });
@@ -140,9 +185,12 @@
         const tbody = document.getElementById('inventoryTable');
         tbody.innerHTML = '';
         allProducts.forEach(p => {
+          const isLow = p.stockQty < 10;
           const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${p.id}</td><td>${p.name}</td><td>${p.category}</td><td>₹${p.price}</td><td>${p.stockQty}</td><td>${p.warehouseId}</td>
-            <td><button class="small" onclick="openStockForm(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.stockQty})">Edit Stock</button></td>`;
+          tr.innerHTML = `<td>${p.id}</td><td>${p.name}</td><td>${p.category}</td><td>₹${p.price}</td>
+            <td class="${isLow ? 'low-stock' : ''}">${p.stockQty} ${isLow ? '(Low Stock)' : ''}</td>
+            <td>${p.warehouseId}</td>
+            <td><button class="small" onclick="openEditForm(${p.id})">Edit</button></td>`;
           tbody.appendChild(tr);
         });
       } catch (e) {
@@ -150,41 +198,80 @@
       }
     }
 
-    function openStockForm(id, name, currentStock) {
-      document.getElementById('stockProductId').value = id;
-      document.getElementById('stockProductName').textContent = name;
-      document.getElementById('newStockQty').value = currentStock;
-      document.getElementById('updateStockForm').style.display = 'block';
-      document.getElementById('updateStockForm').scrollIntoView();
+    function openEditForm(id) {
+      const p = allProducts.find(prod => prod.id === id);
+      if (!p) return;
+      document.getElementById('editPid').value = p.id;
+      document.getElementById('editPidDisplay').textContent = p.id;
+      document.getElementById('editName').value = p.name;
+      document.getElementById('editCategory').value = p.category;
+      document.getElementById('editPrice').value = p.price;
+      document.getElementById('editStock').value = p.stockQty;
+      document.getElementById('editWh').value = p.warehouseId;
+      document.getElementById('editProductForm').style.display = 'block';
+      document.getElementById('editProductForm').scrollIntoView();
     }
 
-    document.getElementById('updateStockForm').addEventListener('submit', async function(e) {
+    document.getElementById('editProductForm').addEventListener('submit', async function(e) {
       e.preventDefault();
-      const id = document.getElementById('stockProductId').value;
-      const stockQty = parseInt(document.getElementById('newStockQty').value);
+      const id = document.getElementById('editPid').value;
+      const body = {
+        name: document.getElementById('editName').value.trim(),
+        category: document.getElementById('editCategory').value.trim(),
+        price: parseFloat(document.getElementById('editPrice').value),
+        stockQty: parseInt(document.getElementById('editStock').value),
+        warehouseId: parseInt(document.getElementById('editWh').value)
+      };
+
       try {
         const res = await fetch(API + '/products/' + id, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: token },
-          body: JSON.stringify({ stockQty })
+          body: JSON.stringify(body)
         });
-        const data = await res.json();
         if (res.ok) {
-          document.getElementById('invMsg').innerHTML = '<div class="msg">Stock updated successfully!</div>';
-          document.getElementById('updateStockForm').style.display = 'none';
+          document.getElementById('invMsg').innerHTML = '<div class="msg">Product updated successfully!</div>';
+          document.getElementById('editProductForm').style.display = 'none';
           loadInventory();
         } else {
-          document.getElementById('invMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update stock') + '</div>';
+          document.getElementById('invMsg').innerHTML = '<div class="err">Failed to update product</div>';
         }
       } catch (e) {
         document.getElementById('invMsg').innerHTML = '<div class="err">Server error</div>';
       }
     });
 
-    // ── TASKS TAB ──
+    document.getElementById('addProductForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('addName').value.trim(),
+        category: document.getElementById('addCategory').value.trim(),
+        price: parseFloat(document.getElementById('addPrice').value),
+        stockQty: parseInt(document.getElementById('addStock').value),
+        warehouseId: parseInt(document.getElementById('addWh').value)
+      };
+
+      try {
+        const res = await fetch(API + '/products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify(body)
+        });
+        if (res.ok) {
+          document.getElementById('invMsg').innerHTML = '<div class="msg">Product added successfully!</div>';
+          document.getElementById('addProductForm').reset();
+          loadInventory();
+        } else {
+          document.getElementById('invMsg').innerHTML = '<div class="err">Failed to add product</div>';
+        }
+      } catch (e) {
+        document.getElementById('invMsg').innerHTML = '<div class="err">Server error</div>';
+      }
+    });
+
+    // ── TASKS TAB (Only PENDING orders, Entirely handled by worker) ──
     async function loadTasksTab() {
       await fetchUsers();
-      // Populate worker select
       const workerSelect = document.getElementById('taskWorkerId');
       workerSelect.innerHTML = '<option value="">-- Choose Worker --</option>';
       allUsers.filter(u => u.role === 'worker').forEach(w => {
@@ -194,81 +281,129 @@
         workerSelect.appendChild(opt);
       });
 
-      // Load orders
       try {
         const res = await fetch(API + '/orders', { headers: { Authorization: token } });
         const orders = await res.json();
-        const pendingTbody = document.getElementById('pendingOrdersTable');
-        pendingTbody.innerHTML = '';
         const orderSelect = document.getElementById('taskOrderId');
-        orderSelect.innerHTML = '<option value="">-- Choose Order --</option>';
+        orderSelect.innerHTML = '<option value="">-- Choose Pending Order --</option>';
 
-        const pendingOrders = orders.filter(o => o.status === 'PENDING' || o.status === 'ASSIGNED');
+        // ONLY orders with status PENDING (includes unassigned orders and rejected orders!)
+        // Dispatched, assigned, or delivered orders will NEVER appear here
+        const pendingOrders = orders.filter(o => o.status === 'PENDING');
         if (pendingOrders.length === 0) {
-          pendingTbody.innerHTML = '<tr><td colspan="7">No pending or assigned orders.</td></tr>';
+          orderSelect.innerHTML = '<option value="">No pending orders available</option>';
         } else {
           pendingOrders.forEach(o => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${o.id}</td><td>${o.customerId}</td><td>${o.productId}</td><td>${o.quantity}</td>
-              <td class="status-${o.status}">${o.status}</td><td>${o.deliveryAddress}</td><td>${o.createdAt}</td>`;
-            pendingTbody.appendChild(tr);
-
             const opt = document.createElement('option');
             opt.value = o.id;
-            opt.textContent = `Order #${o.id} (Status: ${o.status}, Product #${o.productId}, Qty: ${o.quantity})`;
+            opt.textContent = `Order #${o.id} (Product #${o.productId}, Qty: ${o.quantity}) [PENDING]`;
             orderSelect.appendChild(opt);
           });
         }
-      } catch (e) { console.error(e); }
+      } catch (e) {}
 
-      // Load all tasks
       try {
         const tRes = await fetch(API + '/tasks', { headers: { Authorization: token } });
-        const tasks = await tRes.json();
+        allTasks = await tRes.json();
         const tbody = document.getElementById('allTasksTable');
         tbody.innerHTML = '';
-        if (tasks.length === 0) {
+        if (allTasks.length === 0) {
           tbody.innerHTML = '<tr><td colspan="5">No tasks assigned yet.</td></tr>';
         } else {
-          tasks.forEach(t => {
+          allTasks.forEach(t => {
             const worker = allUsers.find(u => u.id === t.workerId);
             const tr = document.createElement('tr');
             tr.innerHTML = `<td>${t.id}</td><td>${t.orderId}</td><td>${worker ? worker.name : 'Worker #'+t.workerId}</td>
-              <td>${t.type}</td><td class="status-${t.status}">${t.status}</td>`;
+              <td class="status-${t.status}">${t.status}</td><td>${t.notes || '-'}</td>`;
             tbody.appendChild(tr);
           });
         }
-      } catch (e) { console.error(e); }
+      } catch (e) {}
     }
 
     document.getElementById('assignTaskForm').addEventListener('submit', async function(e) {
       e.preventDefault();
       const orderId = parseInt(document.getElementById('taskOrderId').value);
       const workerId = parseInt(document.getElementById('taskWorkerId').value);
-      const type = document.getElementById('taskType').value;
+      const notes = document.getElementById('taskNotes').value.trim();
+
+      if (!orderId || !workerId) {
+        alert('Please select both an order and a worker');
+        return;
+      }
 
       try {
         const res = await fetch(API + '/tasks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: token },
-          body: JSON.stringify({ orderId, workerId, type })
+          body: JSON.stringify({ orderId, workerId, notes })
         });
         const data = await res.json();
         if (res.ok) {
-          document.getElementById('taskMsg').innerHTML = `<div class="msg">Task #${data.id} (${type}) assigned successfully!</div>`;
+          document.getElementById('taskMsg').innerHTML = `<div class="msg">Order #${orderId} assigned to worker successfully!</div>`;
+          document.getElementById('taskNotes').value = '';
           loadTasksTab();
         } else {
-          document.getElementById('taskMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to assign task') + '</div>';
+          document.getElementById('taskMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to assign order') + '</div>';
         }
       } catch (e) {
         document.getElementById('taskMsg').innerHTML = '<div class="err">Server error.</div>';
       }
     });
 
+    // ── WORKERS TAB ──
+    async function loadWorkersTab() {
+      await fetchUsers();
+      try {
+        const tRes = await fetch(API + '/tasks', { headers: { Authorization: token } });
+        allTasks = await tRes.json();
+      } catch (e) {}
+
+      const tbody = document.getElementById('workersTable');
+      tbody.innerHTML = '';
+      const workers = allUsers.filter(u => u.role === 'worker');
+      if (workers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5">No workers registered.</td></tr>';
+        return;
+      }
+
+      workers.forEach(w => {
+        const activeCount = allTasks.filter(t => t.workerId === w.id && (t.status === 'PENDING' || t.status === 'IN_PROGRESS')).length;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${w.id}</td><td>${w.name}</td><td>${w.email}</td><td>${w.role}</td><td><strong>${activeCount}</strong></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('addWorkerForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const name = document.getElementById('newWorkerName').value.trim();
+      const email = document.getElementById('newWorkerEmail').value.trim();
+      const password = document.getElementById('newWorkerPassword').value.trim();
+
+      try {
+        const res = await fetch(API + '/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify({ name, email, password, role: 'worker', warehouseId: 1 })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('workerMsg').innerHTML = `<div class="msg">Worker ${name} registered successfully!</div>`;
+          document.getElementById('addWorkerForm').reset();
+          document.getElementById('newWorkerPassword').value = 'worker123';
+          loadWorkersTab();
+        } else {
+          document.getElementById('workerMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to add worker') + '</div>';
+        }
+      } catch (e) {
+        document.getElementById('workerMsg').innerHTML = '<div class="err">Server error.</div>';
+      }
+    });
+
     // ── DELIVERY TAB ──
     async function loadDeliveryTab() {
       await fetchUsers();
-      // Populate delivery partner select
       const delivSelect = document.getElementById('delivPartnerId');
       delivSelect.innerHTML = '<option value="">-- Choose Delivery Partner --</option>';
       allUsers.filter(u => u.role === 'delivery').forEach(d => {
@@ -278,7 +413,6 @@
         delivSelect.appendChild(opt);
       });
 
-      // Load orders with DISPATCHED status
       try {
         const res = await fetch(API + '/orders', { headers: { Authorization: token } });
         const orders = await res.json();
@@ -289,7 +423,7 @@
 
         const readyOrders = orders.filter(o => o.status === 'DISPATCHED');
         if (readyOrders.length === 0) {
-          dispatchedTbody.innerHTML = '<tr><td colspan="6">No orders currently dispatched and ready for delivery.</td></tr>';
+          dispatchedTbody.innerHTML = '<tr><td colspan="6">No orders currently ready for delivery.</td></tr>';
         } else {
           readyOrders.forEach(o => {
             const tr = document.createElement('tr');
@@ -299,13 +433,12 @@
 
             const opt = document.createElement('option');
             opt.value = o.id;
-            opt.textContent = `Order #${o.id} (Product #${o.productId}, Qty: ${o.quantity}, To: ${o.deliveryAddress})`;
+            opt.textContent = `Order #${o.id} (Qty: ${o.quantity}, To: ${o.deliveryAddress})`;
             orderSelect.appendChild(opt);
           });
         }
-      } catch (e) { console.error(e); }
+      } catch (e) {}
 
-      // Load deliveries
       try {
         const dRes = await fetch(API + '/deliveries', { headers: { Authorization: token } });
         const deliveries = await dRes.json();
@@ -322,7 +455,7 @@
             tbody.appendChild(tr);
           });
         }
-      } catch (e) { console.error(e); }
+      } catch (e) {}
     }
 
     document.getElementById('assignDeliveryForm').addEventListener('submit', async function(e) {

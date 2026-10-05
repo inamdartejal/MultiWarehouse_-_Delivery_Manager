@@ -48,8 +48,8 @@ public class ProductHandler implements HttpHandler {
     }
 
     private void handleCreateProduct(HttpExchange ex, User user) throws IOException {
-        if (!"admin".equalsIgnoreCase(user.role)) {
-            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin only\"}");
+        if (!"admin".equalsIgnoreCase(user.role) && !"manager".equalsIgnoreCase(user.role)) {
+            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin or Manager only\"}");
             return;
         }
 
@@ -87,18 +87,25 @@ public class ProductHandler implements HttpHandler {
         }
 
         String body = BaseHandler.readBody(ex);
+        String name = BaseHandler.extract(body, "name").trim();
+        if (!name.isEmpty()) p.name = name;
+
+        String category = BaseHandler.extract(body, "category").trim();
+        if (!category.isEmpty()) p.category = category;
+
         String stockStr = BaseHandler.extract(body, "stockQty");
         if (!stockStr.isEmpty()) {
-            try {
-                p.stockQty = Integer.parseInt(stockStr);
-            } catch (NumberFormatException ignored) {}
+            try { p.stockQty = Integer.parseInt(stockStr); } catch (Exception ignored) {}
         }
 
         String priceStr = BaseHandler.extract(body, "price");
         if (!priceStr.isEmpty()) {
-            try {
-                p.price = Double.parseDouble(priceStr);
-            } catch (NumberFormatException ignored) {}
+            try { p.price = Double.parseDouble(priceStr); } catch (Exception ignored) {}
+        }
+
+        String whStr = BaseHandler.extract(body, "warehouseId");
+        if (!whStr.isEmpty()) {
+            try { p.warehouseId = Integer.parseInt(whStr); } catch (Exception ignored) {}
         }
 
         DataStore.saveProducts();

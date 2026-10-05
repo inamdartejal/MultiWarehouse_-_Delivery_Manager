@@ -42,21 +42,13 @@ public class TaskHandler implements HttpHandler {
         StringBuilder sb = new StringBuilder("[");
         boolean first = true;
 
-        if ("worker".equalsIgnoreCase(user.role)) {
-            for (Task t : DataStore.tasks) {
-                if (t.workerId == user.id) {
-                    if (!first) sb.append(",");
-                    sb.append(t.toJSON());
-                    first = false;
-                }
+        for (Task t : DataStore.tasks) {
+            if ("worker".equalsIgnoreCase(user.role) && t.workerId != user.id) {
+                continue;
             }
-        } else {
-            // Manager or admin sees all tasks
-            for (Task t : DataStore.tasks) {
-                if (!first) sb.append(",");
-                sb.append(t.toJSON());
-                first = false;
-            }
+            if (!first) sb.append(",");
+            sb.append(t.toJSON());
+            first = false;
         }
 
         sb.append("]");
@@ -72,21 +64,20 @@ public class TaskHandler implements HttpHandler {
         String body = BaseHandler.readBody(ex);
         int orderId = BaseHandler.extractInt(body, "orderId", -1);
         int workerId = BaseHandler.extractInt(body, "workerId", -1);
-        String type = BaseHandler.extract(body, "type").trim().toUpperCase();
+        String notes = BaseHandler.extract(body, "notes").trim();
 
-        if (orderId <= 0 || workerId <= 0 || type.isEmpty()) {
-            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Valid orderId, workerId, and type (PICK, PACK, SHIP) are required\"}");
+        if (orderId <= 0 || workerId <= 0) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Valid orderId and workerId are required\"}");
             return;
         }
 
-        Task task = new Task(DataStore.nextTaskId++, orderId, workerId, type, "PENDING");
+        Task task = new Task(DataStore.nextTaskId++, orderId, workerId, "PENDING", notes);
         DataStore.tasks.add(task);
         DataStore.taskMap.put(task.id, task);
         DataStore.pendingTaskQueue.offer(task.id);
 
-        // If order was PENDING, change to ASSIGNED
         Order order = DataStore.orderMap.get(orderId);
-        if (order != null && "PENDING".equalsIgnoreCase(order.status)) {
+        if (order != null) {
             order.status = "ASSIGNED";
             DataStore.saveOrders();
         }
@@ -103,7 +94,6 @@ public class TaskHandler implements HttpHandler {
             return;
         }
 
-        // Must be assigned worker or manager/admin
         if (!"manager".equalsIgnoreCase(user.role) && !"admin".equalsIgnoreCase(user.role) && task.workerId != user.id) {
             BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Not assigned to this task\"}");
             return;
@@ -111,22 +101,24 @@ public class TaskHandler implements HttpHandler {
 
         String body = BaseHandler.readBody(ex);
         String newStatus = BaseHandler.extract(body, "status").trim().toUpperCase();
-        if (newStatus.isEmpty()) {
-            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Status is required\"}");
-            return;
-        }
+        String notes = BaseHandler.extract(body, "notes").trim();
 
-        task.status = newStatus;
+        if (!newStatus.isEmpty()) task.status = newStatus;
+        if (!notes.isEmpty()) task.notes = notes;
 
-        if ("DONE".equalsIgnoreCase(newStatus)) {
-            Order order = DataStore.orderMap.get(task.orderId);
-            if ("PACK".equalsIgnoreCase(task.type)) {
-                if (order != null) order.status = "PACKED";
-            } else if ("SHIP".equalsIgnoreCase(task.type)) {
-                if (order != null) order.status = "DISPATCHED";
+        Order order = DataStore.orderMap.get(task.orderId);
+        if ("DONE".equalsIgnoreCase(task.status)) {
+            if (order != null) {
+                order.status = "DISPATCHED"; // Order is completed by worker and now ready for delivery
+                DataStore.saveOrders();
             }
             DataStore.pendingTaskQueue.remove(task.id);
-            if (order != null) DataStore.saveOrders();
+        } else if ("REJECTED".equalsIgnoreCase(task.status)) {
+            if (order != null) {
+                order.status = "PENDING"; // Returns order to PENDING so it appears in assign task dropdown again!
+                DataStore.saveOrders();
+            }
+            DataStore.pendingTaskQueue.remove(task.id);
         }
 
         DataStore.saveTasks();

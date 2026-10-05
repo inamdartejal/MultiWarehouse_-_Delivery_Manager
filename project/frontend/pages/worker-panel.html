@@ -11,7 +11,7 @@
     <span>Welcome, <strong id="userName"></strong> &nbsp;|&nbsp; <button class="logout-btn" onclick="logout()">Logout</button></span>
   </header>
   <div class="container">
-    <h2>My Assigned Tasks</h2>
+    <h2>My Assigned Orders</h2>
     <div id="workerMsg"></div>
 
     <table>
@@ -19,8 +19,8 @@
         <tr>
           <th>Task ID</th>
           <th>Order ID</th>
-          <th>Task Type</th>
           <th>Current Status</th>
+          <th>Notes</th>
           <th>Action</th>
         </tr>
       </thead>
@@ -51,7 +51,7 @@
         tbody.innerHTML = '';
 
         if (!tasks || tasks.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5">No tasks assigned to you right now.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="5">No orders assigned to you right now.</td></tr>';
           return;
         }
 
@@ -59,15 +59,23 @@
           const tr = document.createElement('tr');
           let actionBtn = '';
           if (t.status === 'PENDING') {
-            actionBtn = `<button class="small" onclick="updateTaskStatus(${t.id}, 'IN_PROGRESS')">Start Task</button>`;
+            actionBtn = `
+              <button class="small" onclick="updateTaskStatus(${t.id}, 'IN_PROGRESS')">Start Order</button>
+              <button class="small red" onclick="rejectTask(${t.id})">Reject</button>
+            `;
           } else if (t.status === 'IN_PROGRESS') {
-            actionBtn = `<button class="small green" onclick="updateTaskStatus(${t.id}, 'DONE')">Complete Task</button>`;
+            actionBtn = `
+              <button class="small green" onclick="updateTaskStatus(${t.id}, 'DONE')">Complete Order (Dispatch)</button>
+              <button class="small" onclick="addNote(${t.id})">Add Note</button>
+            `;
           } else {
-            actionBtn = `<em>Completed</em>`;
+            actionBtn = `<em>${t.status}</em>`;
           }
 
-          tr.innerHTML = `<td>${t.id}</td><td>${t.orderId}</td><td><strong>${t.type}</strong></td>
-            <td class="status-${t.status}">${t.status}</td><td>${actionBtn}</td>`;
+          tr.innerHTML = `<td>#${t.id}</td><td>Order #${t.orderId}</td>
+            <td class="status-${t.status}">${t.status}</td>
+            <td>${t.notes || '-'}</td>
+            <td>${actionBtn}</td>`;
           tbody.appendChild(tr);
         });
       } catch (err) {
@@ -75,12 +83,12 @@
       }
     }
 
-    async function updateTaskStatus(taskId, newStatus) {
+    async function updateTaskStatus(taskId, newStatus, notes = '') {
       try {
         const res = await fetch(API + '/tasks/' + taskId + '/status', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: token },
-          body: JSON.stringify({ status: newStatus })
+          body: JSON.stringify({ status: newStatus, notes })
         });
         const data = await res.json();
         if (res.ok) {
@@ -92,6 +100,18 @@
       } catch (err) {
         document.getElementById('workerMsg').innerHTML = '<div class="err">Server communication error.</div>';
       }
+    }
+
+    function rejectTask(taskId) {
+      const reason = prompt('Enter reason for rejecting order:');
+      if (reason === null) return;
+      updateTaskStatus(taskId, 'REJECTED', 'Rejection reason: ' + reason);
+    }
+
+    function addNote(taskId) {
+      const note = prompt('Enter note / shelf location update:');
+      if (!note) return;
+      updateTaskStatus(taskId, 'IN_PROGRESS', note);
     }
 
     loadTasks();

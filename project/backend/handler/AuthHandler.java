@@ -47,7 +47,8 @@ public class AuthHandler implements HttpHandler {
             String token = UUID.randomUUID().toString();
             DataStore.sessions.put(token, matched.id);
             String json = "{\"token\":\"" + token + "\",\"userId\":" + matched.id
-                + ",\"name\":\"" + matched.name + "\",\"role\":\"" + matched.role + "\"}";
+                + ",\"name\":\"" + matched.name + "\",\"email\":\"" + matched.email
+                + "\",\"role\":\"" + matched.role + "\",\"warehouseId\":" + matched.warehouseId + "}";
             BaseHandler.sendResponse(ex, 200, json);
         } else {
             BaseHandler.sendResponse(ex, 401, "{\"error\":\"Invalid email or password\"}");

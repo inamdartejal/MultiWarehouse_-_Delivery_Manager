@@ -6,7 +6,7 @@ import java.io.*;
 
 public class DataStore {
 
-    // ── PRIMARY STORAGE (Data Structure: Dynamic Array / ArrayList) ──
+    // Primary Collections
     public static ArrayList<User>      users      = new ArrayList<>();
     public static ArrayList<Warehouse> warehouses = new ArrayList<>();
     public static ArrayList<Product>   products   = new ArrayList<>();
@@ -14,7 +14,7 @@ public class DataStore {
     public static ArrayList<Task>      tasks      = new ArrayList<>();
     public static ArrayList<Delivery>  deliveries = new ArrayList<>();
 
-    // ── FAST LOOKUP (Data Structure: Hash Table / HashMap) ──
+    // HashMaps for O(1) fast lookup
     public static HashMap<Integer, User>      userMap      = new HashMap<>();
     public static HashMap<Integer, Warehouse> warehouseMap = new HashMap<>();
     public static HashMap<Integer, Product>   productMap   = new HashMap<>();
@@ -22,16 +22,13 @@ public class DataStore {
     public static HashMap<Integer, Task>      taskMap      = new HashMap<>();
     public static HashMap<Integer, Delivery>  deliveryMap  = new HashMap<>();
 
-    // ── TASK QUEUE (Data Structure: Queue using LinkedList) ──
-    // When a manager creates a task, it goes here first
+    // FIFO Task Queue
     public static Queue<Integer> pendingTaskQueue = new LinkedList<>();
 
-    // ── SESSION MANAGEMENT (Data Structure: Hash Table / HashMap) ──
-    // Stores login sessions: token -> userId
+    // Sessions: token -> userId
     public static HashMap<String, Integer> sessions = new HashMap<>();
 
-    // ── AUTO-INCREMENT ID COUNTERS ──
-    public static int nextUserId      = 6;   // starts after seed data
+    public static int nextUserId      = 6;
     public static int nextWarehouseId = 3;
     public static int nextProductId   = 6;
     public static int nextOrderId     = 1;
@@ -65,12 +62,12 @@ public class DataStore {
         File usersFile = new File(DATA_DIR, "users.txt");
         if (!usersFile.exists()) {
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(usersFile))) {
-                bw.write("id,name,email,password,role\n" +
-                         "1,Admin User,admin@warehouse.com,admin123,admin\n" +
-                         "2,Ravi Kumar,ravi@warehouse.com,manager123,manager\n" +
-                         "3,Priya Sharma,priya@warehouse.com,worker123,worker\n" +
-                         "4,Anita Desai,anita@example.com,customer123,customer\n" +
-                         "5,Mohan Rao,mohan@delivery.com,delivery123,delivery\n");
+                bw.write("id,name,email,password,role,warehouseId\n" +
+                         "1,Admin User,admin@warehouse.com,admin123,admin,1\n" +
+                         "2,Ravi Kumar,ravi@warehouse.com,manager123,manager,1\n" +
+                         "3,Priya Sharma,priya@warehouse.com,worker123,worker,1\n" +
+                         "4,Anita Desai,anita@example.com,customer123,customer,1\n" +
+                         "5,Mohan Rao,mohan@delivery.com,delivery123,delivery,1\n");
             } catch (Exception ignored) {}
         }
 
@@ -105,7 +102,7 @@ public class DataStore {
         File taskFile = new File(DATA_DIR, "tasks.txt");
         if (!taskFile.exists()) {
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(taskFile))) {
-                bw.write("id,orderId,workerId,type,status\n");
+                bw.write("id,orderId,workerId,status,notes\n");
             } catch (Exception ignored) {}
         }
 
@@ -117,7 +114,6 @@ public class DataStore {
         }
     }
 
-    // ── LOAD ALL FILES ON SERVER START ──
     public static void loadAll() {
         initSeedFiles();
         loadUsers();
@@ -132,16 +128,17 @@ public class DataStore {
         users.clear(); userMap.clear();
         File f = getFile("users.txt");
         try (BufferedReader br = new BufferedReader(new FileReader(f))) {
-            String line; br.readLine(); // skip header
+            String line; br.readLine();
             while ((line = br.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;
-                String[] p = line.split(",", -1);
-                User u = new User(Integer.parseInt(p[0].trim()), p[1].trim(), p[2].trim(), p[3].trim(), p[4].trim());
-                users.add(u);
-                userMap.put(u.id, u);
-                if (u.id >= nextUserId) nextUserId = u.id + 1;
+                User u = User.fromCSV(line);
+                if (u != null) {
+                    users.add(u);
+                    userMap.put(u.id, u);
+                    if (u.id >= nextUserId) nextUserId = u.id + 1;
+                }
             }
-        } catch (Exception e) { System.out.println("Could not load users.txt: " + e.getMessage()); }
+        } catch (Exception ignored) {}
     }
 
     public static void loadProducts() {
@@ -159,7 +156,7 @@ public class DataStore {
                 productMap.put(pr.id, pr);
                 if (pr.id >= nextProductId) nextProductId = pr.id + 1;
             }
-        } catch (Exception e) { System.out.println("Could not load products.txt: " + e.getMessage()); }
+        } catch (Exception ignored) {}
     }
 
     public static void loadWarehouses() {
@@ -175,7 +172,7 @@ public class DataStore {
                 warehouseMap.put(w.id, w);
                 if (w.id >= nextWarehouseId) nextWarehouseId = w.id + 1;
             }
-        } catch (Exception e) { System.out.println("Could not load warehouses.txt: " + e.getMessage()); }
+        } catch (Exception ignored) {}
     }
 
     public static void loadOrders() {
@@ -193,7 +190,7 @@ public class DataStore {
                 orderMap.put(o.id, o);
                 if (o.id >= nextOrderId) nextOrderId = o.id + 1;
             }
-        } catch (Exception e) { System.out.println("Could not load orders.txt: " + e.getMessage()); }
+        } catch (Exception ignored) {}
     }
 
     public static void loadTasks() {
@@ -203,17 +200,15 @@ public class DataStore {
             String line; br.readLine();
             while ((line = br.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;
-                String[] p = line.split(",", -1);
-                Task t = new Task(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()),
-                    Integer.parseInt(p[2].trim()), p[3].trim(), p[4].trim());
-                tasks.add(t);
-                taskMap.put(t.id, t);
-                if ("PENDING".equalsIgnoreCase(t.status)) {
-                    pendingTaskQueue.offer(t.id);
+                Task t = Task.fromCSV(line);
+                if (t != null) {
+                    tasks.add(t);
+                    taskMap.put(t.id, t);
+                    if ("PENDING".equalsIgnoreCase(t.status)) pendingTaskQueue.offer(t.id);
+                    if (t.id >= nextTaskId) nextTaskId = t.id + 1;
                 }
-                if (t.id >= nextTaskId) nextTaskId = t.id + 1;
             }
-        } catch (Exception e) { System.out.println("Could not load tasks.txt: " + e.getMessage()); }
+        } catch (Exception ignored) {}
     }
 
     public static void loadDeliveries() {
@@ -230,69 +225,66 @@ public class DataStore {
                 deliveryMap.put(d.id, d);
                 if (d.id >= nextDeliveryId) nextDeliveryId = d.id + 1;
             }
-        } catch (Exception e) { System.out.println("Could not load deliveries.txt: " + e.getMessage()); }
+        } catch (Exception ignored) {}
     }
 
-    // ── SAVE ALL (call after any data change) ──
     public static void saveUsers() {
         File f = getFile("users.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,name,email,password,role"); bw.newLine();
+            bw.write("id,name,email,password,role,warehouseId\n");
             for (User u : users) { bw.write(u.toCSV()); bw.newLine(); }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception ignored) {}
     }
 
     public static void saveProducts() {
         File f = getFile("products.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,name,price,stockQty,warehouseId,category"); bw.newLine();
+            bw.write("id,name,price,stockQty,warehouseId,category\n");
             for (Product p : products) { bw.write(p.toCSV()); bw.newLine(); }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception ignored) {}
     }
 
     public static void saveWarehouses() {
         File f = getFile("warehouses.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,name,location,managerId"); bw.newLine();
+            bw.write("id,name,location,managerId\n");
             for (Warehouse w : warehouses) { bw.write(w.toCSV()); bw.newLine(); }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception ignored) {}
     }
 
     public static void saveOrders() {
         File f = getFile("orders.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,customerId,productId,quantity,status,deliveryAddress,createdAt"); bw.newLine();
+            bw.write("id,customerId,productId,quantity,status,deliveryAddress,createdAt\n");
             for (Order o : orders) { bw.write(o.toCSV()); bw.newLine(); }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception ignored) {}
     }
 
     public static void saveTasks() {
         File f = getFile("tasks.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,orderId,workerId,type,status"); bw.newLine();
+            bw.write("id,orderId,workerId,status,notes\n");
             for (Task t : tasks) { bw.write(t.toCSV()); bw.newLine(); }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception ignored) {}
     }
 
     public static void saveDeliveries() {
         File f = getFile("deliveries.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,orderId,partnerId,status"); bw.newLine();
+            bw.write("id,orderId,partnerId,status\n");
             for (Delivery d : deliveries) { bw.write(d.toCSV()); bw.newLine(); }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception ignored) {}
     }
 
-    // ── SESSION HELPER ──
     public static User getUserFromToken(String token) {
         if (token == null || token.isEmpty()) return null;
         Integer userId = sessions.get(token);
-        if (userId == null) return null;
-        return userMap.get(userId);
+        return (userId != null) ? userMap.get(userId) : null;
     }
 }

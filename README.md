@@ -173,20 +173,20 @@ Then visit `http://localhost:3000`.
    - Switch to "My Orders" tab: order appears with status `PENDING`.
    - Click **Logout**.
 
-2. **Manager Task Assignment (Queue Working):**
+2. **Manager Task Assignment:**
    - Log in as Manager: `ravi@warehouse.com` / `manager123`.
-   - Go to "Assign Tasks" tab.
-   - Select the pending order, assign worker `Priya Sharma`, select `PICK` → submit.
-   - Assign next task `PACK` → submit.
-   - Assign final task `SHIP` → submit.
-   - Notice Order status moves from `PENDING` to `ASSIGNED`.
+   - Go to "Assign Orders" tab.
+   - Select the pending order from dropdown, select worker `Priya Sharma`, enter optional instructions/notes, and click **Assign Order to Worker**.
+   - Notice Order status moves from `PENDING` to `ASSIGNED` and no longer appears in the pending assign dropdown.
+   - (Optional: In "Inventory" tab, test **Add New Product** or **Edit** any product fields: name, category, price, stock, warehouse).
    - Click **Logout**.
 
-3. **Worker Task Execution:**
+3. **Worker Order Execution:**
    - Log in as Worker: `priya@warehouse.com` / `worker123`.
-   - Click **Start Task** on PICK, then click **Complete Task** (`DONE`).
-   - Click **Start Task** on PACK, then **Complete Task** (`DONE`). Order status updates to `PACKED`.
-   - Click **Start Task** on SHIP, then **Complete Task** (`DONE`). Order status updates to `DISPATCHED`.
+   - Assigned order is displayed directly in "My Assigned Orders".
+   - Click **Start Order** (status becomes `IN_PROGRESS`). Workers can also add notes.
+   - If worker clicks **Reject**, the order reverts back to `PENDING` and returns to the Manager's assign dropdown.
+   - When order is ready, click **Complete Order (Dispatch)** (`DONE`). Order status updates to `DISPATCHED`.
    - Click **Logout**.
 
 4. **Manager Delivery Assignment:**

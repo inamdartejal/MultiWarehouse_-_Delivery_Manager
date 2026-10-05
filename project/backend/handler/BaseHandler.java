@@ -42,31 +42,38 @@ public class BaseHandler {
     // Get the Authorization token from the request header
     public static String getToken(HttpExchange ex) {
         String auth = ex.getRequestHeaders().getFirst("Authorization");
-        if (auth == null) return null;
+        if (auth == null)
+            return null;
         return auth.replace("Bearer ", "").trim();
     }
 
     // Parse a JSON string value: extract(body, "email") from {"email":"a@b.com"}
     public static String extract(String json, String key) {
-        if (json == null) return "";
+        if (json == null)
+            return "";
         String search = "\"" + key + "\"";
         int idx = json.indexOf(search);
-        if (idx == -1) return "";
+        if (idx == -1)
+            return "";
         int colon = json.indexOf(":", idx);
-        if (colon == -1) return "";
+        if (colon == -1)
+            return "";
         String rest = json.substring(colon + 1).trim();
         if (rest.startsWith("\"")) {
             int start = 1;
             int end = rest.indexOf("\"", start);
-            if (end == -1) return "";
+            if (end == -1)
+                return "";
             return rest.substring(start, end);
         } else {
             // number or boolean
             int end = rest.length();
             int commaIdx = rest.indexOf(",");
             int braceIdx = rest.indexOf("}");
-            if (commaIdx != -1 && commaIdx < end) end = commaIdx;
-            if (braceIdx != -1 && braceIdx < end) end = braceIdx;
+            if (commaIdx != -1 && commaIdx < end)
+                end = commaIdx;
+            if (braceIdx != -1 && braceIdx < end)
+                end = braceIdx;
             return rest.substring(0, end).trim();
         }
     }
@@ -89,7 +96,8 @@ public class BaseHandler {
         }
     }
 
-    // Extract the last integer ID from path: /api/orders/5 → 5 or /api/orders/5/status → 5
+    // Extract the last integer ID from path: /api/orders/5 → 5 or
+    // /api/orders/5/status → 5
     public static int extractId(String path) {
         try {
             String[] parts = path.split("/");
@@ -97,10 +105,12 @@ public class BaseHandler {
                 if (!parts[i].isEmpty()) {
                     try {
                         return Integer.parseInt(parts[i]);
-                    } catch (NumberFormatException ignored) {}
+                    } catch (NumberFormatException ignored) {
+                    }
                 }
             }
-        } catch (Exception e) { }
+        } catch (Exception e) {
+        }
         return -1;
     }
 }
