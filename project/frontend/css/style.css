@@ -1,0 +1,54 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body { font-family: Arial, sans-serif; background: #f0f0f0; color: #222; }
+
+header {
+    background: #2c3e50; color: white; padding: 12px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+}
+header h1 { font-size: 18px; }
+header span { font-size: 14px; }
+
+.container { max-width: 1100px; margin: 24px auto; padding: 0 20px; }
+
+h2 { margin-bottom: 16px; font-size: 20px; color: #2c3e50; }
+h3 { margin-bottom: 12px; font-size: 16px; }
+
+table { width: 100%; border-collapse: collapse; background: white; margin-bottom: 24px; }
+th, td { border: 1px solid #ccc; padding: 8px 12px; text-align: left; font-size: 14px; }
+th { background: #2c3e50; color: white; }
+tr:nth-child(even) { background: #f9f9f9; }
+
+form { background: white; padding: 16px; border: 1px solid #ccc; margin-bottom: 24px; }
+form h3 { margin-bottom: 12px; }
+label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: bold; }
+input, select { width: 100%; padding: 8px; border: 1px solid #ccc; margin-bottom: 12px; font-size: 14px; }
+
+button {
+    background: #2c3e50; color: white;
+    padding: 8px 18px; border: none; cursor: pointer; font-size: 14px;
+}
+button:hover { background: #34495e; }
+button.small { padding: 4px 10px; font-size: 12px; margin: 2px; }
+button.green { background: #27ae60; }
+button.green:hover { background: #219150; }
+button.red { background: #c0392b; }
+button.logout-btn { background: #e74c3c; }
+
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.tab-btn { padding: 8px 16px; background: #ccc; color: #333; border: none; cursor: pointer; font-size: 14px; }
+.tab-btn.active { background: #2c3e50; color: white; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.msg { padding: 8px 12px; margin-bottom: 12px; background: #d4edda; border: 1px solid #28a745; color: #155724; font-size: 13px; }
+.err { padding: 8px 12px; margin-bottom: 12px; background: #f8d7da; border: 1px solid #dc3545; color: #721c24; font-size: 13px; }
+
+.status-PENDING { color: #e67e22; font-weight: bold; }
+.status-ASSIGNED { color: #2980b9; font-weight: bold; }
+.status-PACKED { color: #8e44ad; font-weight: bold; }
+.status-DISPATCHED { color: #16a085; font-weight: bold; }
+.status-DELIVERED { color: #27ae60; font-weight: bold; }
+.status-IN_PROGRESS { color: #e67e22; font-weight: bold; }
+.status-DONE { color: #27ae60; font-weight: bold; }
+.status-IN_TRANSIT { color: #2980b9; font-weight: bold; }

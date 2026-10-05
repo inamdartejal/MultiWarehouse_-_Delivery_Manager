@@ -1,0 +1,6 @@
+id,name,email,password,role
+1,Admin User,admin@warehouse.com,admin123,admin
+2,Ravi Kumar,ravi@warehouse.com,manager123,manager
+3,Priya Sharma,priya@warehouse.com,worker123,worker
+4,Anita Desai,anita@example.com,customer123,customer
+5,Mohan Rao,mohan@delivery.com,delivery123,delivery

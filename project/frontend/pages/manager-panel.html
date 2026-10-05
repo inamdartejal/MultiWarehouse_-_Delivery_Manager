@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Manager Panel</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Warehouse Manager Panel</h1>
+    <span>Welcome, <strong id="userName"></strong> &nbsp;|&nbsp; <button class="logout-btn" onclick="logout()">Logout</button></span>
+  </header>
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('inventory', this)">Inventory</button>
+      <button class="tab-btn" onclick="showTab('tasks', this)">Assign Tasks</button>
+      <button class="tab-btn" onclick="showTab('delivery', this)">Assign Delivery</button>
+    </div>
+
+    <!-- TAB 1: Inventory -->
+    <div id="tab-inventory" class="tab-content active">
+      <h2>Warehouse Inventory</h2>
+      <div id="invMsg"></div>
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price (₹)</th><th>Stock Qty</th><th>Warehouse ID</th><th>Action</th></tr></thead>
+        <tbody id="inventoryTable"></tbody>
+      </table>
+
+      <form id="updateStockForm" style="display:none;">
+        <h3>Update Stock for: <span id="stockProductName"></span></h3>
+        <input type="hidden" id="stockProductId">
+        <label>New Stock Quantity</label>
+        <input type="number" id="newStockQty" min="0" required>
+        <button type="submit" class="green">Update Stock</button>
+        <button type="button" onclick="document.getElementById('updateStockForm').style.display='none'">Cancel</button>
+      </form>
+    </div>
+
+    <!-- TAB 2: Assign Tasks -->
+    <div id="tab-tasks" class="tab-content">
+      <h2>Assign Warehouse Tasks</h2>
+      <div id="taskMsg"></div>
+
+      <h3>Orders Needing Attention (Pending / Assigned)</h3>
+      <table>
+        <thead><tr><th>Order ID</th><th>Customer ID</th><th>Product ID</th><th>Qty</th><th>Status</th><th>Address</th><th>Date</th></tr></thead>
+        <tbody id="pendingOrdersTable"></tbody>
+      </table>
+
+      <form id="assignTaskForm">
+        <h3>Create & Assign Task</h3>
+        <label>Select Order</label>
+        <select id="taskOrderId" required></select>
+        <label>Select Warehouse Worker</label>
+        <select id="taskWorkerId" required></select>
+        <label>Task Type</label>
+        <select id="taskType" required>
+          <option value="PICK">PICK (Find item on shelves)</option>
+          <option value="PACK">PACK (Box up item)</option>
+          <option value="SHIP">SHIP (Move to dispatch dock)</option>
+        </select>
+        <button type="submit" class="green">Assign Task</button>
+      </form>
+
+      <h3>All Tasks</h3>
+      <table>
+        <thead><tr><th>Task ID</th><th>Order ID</th><th>Worker</th><th>Type</th><th>Status</th></tr></thead>
+        <tbody id="allTasksTable"></tbody>
+      </table>
+    </div>
+
+    <!-- TAB 3: Assign Delivery -->
+    <div id="tab-delivery" class="tab-content">
+      <h2>Assign Delivery to Partner</h2>
+      <div id="deliveryMsg"></div>
+
+      <h3>Dispatched Orders (Ready for Pickup)</h3>
+      <table>
+        <thead><tr><th>Order ID</th><th>Product ID</th><th>Qty</th><th>Status</th><th>Address</th><th>Date</th></tr></thead>
+        <tbody id="dispatchedOrdersTable"></tbody>
+      </table>
+
+      <form id="assignDeliveryForm">
+        <h3>Assign Delivery Partner</h3>
+        <label>Select Order</label>
+        <select id="delivOrderId" required></select>
+        <label>Select Delivery Partner</label>
+        <select id="delivPartnerId" required></select>
+        <button type="submit" class="green">Assign Delivery</button>
+      </form>
+
+      <h3>All Deliveries</h3>
+      <table>
+        <thead><tr><th>Delivery ID</th><th>Order ID</th><th>Partner</th><th>Status</th></tr></thead>
+        <tbody id="allDeliveriesTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8080/api';
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    if (!token || (role !== 'manager' && role !== 'admin')) {
+      window.location.href = 'login.html';
+    }
+    document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Manager';
+
+    let allUsers = [];
+    let allProducts = [];
+
+    function showTab(name, btn) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+      if (name === 'inventory') loadInventory();
+      if (name === 'tasks') loadTasksTab();
+      if (name === 'delivery') loadDeliveryTab();
+    }
+
+    function logout() {
+      fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    async function fetchUsers() {
+      try {
+        const res = await fetch(API + '/users', { headers: { Authorization: token } });
+        allUsers = await res.json();
+      } catch (e) { console.error('Error fetching users', e); }
+    }
+
+    // ── INVENTORY TAB ──
+    async function loadInventory() {
+      try {
+        const res = await fetch(API + '/products', { headers: { Authorization: token } });
+        allProducts = await res.json();
+        const tbody = document.getElementById('inventoryTable');
+        tbody.innerHTML = '';
+        allProducts.forEach(p => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${p.id}</td><td>${p.name}</td><td>${p.category}</td><td>₹${p.price}</td><td>${p.stockQty}</td><td>${p.warehouseId}</td>
+            <td><button class="small" onclick="openStockForm(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.stockQty})">Edit Stock</button></td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('invMsg').innerHTML = '<div class="err">Failed to load inventory.</div>';
+      }
+    }
+
+    function openStockForm(id, name, currentStock) {
+      document.getElementById('stockProductId').value = id;
+      document.getElementById('stockProductName').textContent = name;
+      document.getElementById('newStockQty').value = currentStock;
+      document.getElementById('updateStockForm').style.display = 'block';
+      document.getElementById('updateStockForm').scrollIntoView();
+    }
+
+    document.getElementById('updateStockForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const id = document.getElementById('stockProductId').value;
+      const stockQty = parseInt(document.getElementById('newStockQty').value);
+      try {
+        const res = await fetch(API + '/products/' + id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify({ stockQty })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('invMsg').innerHTML = '<div class="msg">Stock updated successfully!</div>';
+          document.getElementById('updateStockForm').style.display = 'none';
+          loadInventory();
+        } else {
+          document.getElementById('invMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update stock') + '</div>';
+        }
+      } catch (e) {
+        document.getElementById('invMsg').innerHTML = '<div class="err">Server error</div>';
+      }
+    });
+
+    // ── TASKS TAB ──
+    async function loadTasksTab() {
+      await fetchUsers();
+      // Populate worker select
+      const workerSelect = document.getElementById('taskWorkerId');
+      workerSelect.innerHTML = '<option value="">-- Choose Worker --</option>';
+      allUsers.filter(u => u.role === 'worker').forEach(w => {
+        const opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = `${w.name} (ID: ${w.id})`;
+        workerSelect.appendChild(opt);
+      });
+
+      // Load orders
+      try {
+        const res = await fetch(API + '/orders', { headers: { Authorization: token } });
+        const orders = await res.json();
+        const pendingTbody = document.getElementById('pendingOrdersTable');
+        pendingTbody.innerHTML = '';
+        const orderSelect = document.getElementById('taskOrderId');
+        orderSelect.innerHTML = '<option value="">-- Choose Order --</option>';
+
+        const pendingOrders = orders.filter(o => o.status === 'PENDING' || o.status === 'ASSIGNED');
+        if (pendingOrders.length === 0) {
+          pendingTbody.innerHTML = '<tr><td colspan="7">No pending or assigned orders.</td></tr>';
+        } else {
+          pendingOrders.forEach(o => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${o.id}</td><td>${o.customerId}</td><td>${o.productId}</td><td>${o.quantity}</td>
+              <td class="status-${o.status}">${o.status}</td><td>${o.deliveryAddress}</td><td>${o.createdAt}</td>`;
+            pendingTbody.appendChild(tr);
+
+            const opt = document.createElement('option');
+            opt.value = o.id;
+            opt.textContent = `Order #${o.id} (Status: ${o.status}, Product #${o.productId}, Qty: ${o.quantity})`;
+            orderSelect.appendChild(opt);
+          });
+        }
+      } catch (e) { console.error(e); }
+
+      // Load all tasks
+      try {
+        const tRes = await fetch(API + '/tasks', { headers: { Authorization: token } });
+        const tasks = await tRes.json();
+        const tbody = document.getElementById('allTasksTable');
+        tbody.innerHTML = '';
+        if (tasks.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5">No tasks assigned yet.</td></tr>';
+        } else {
+          tasks.forEach(t => {
+            const worker = allUsers.find(u => u.id === t.workerId);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${t.id}</td><td>${t.orderId}</td><td>${worker ? worker.name : 'Worker #'+t.workerId}</td>
+              <td>${t.type}</td><td class="status-${t.status}">${t.status}</td>`;
+            tbody.appendChild(tr);
+          });
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    document.getElementById('assignTaskForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const orderId = parseInt(document.getElementById('taskOrderId').value);
+      const workerId = parseInt(document.getElementById('taskWorkerId').value);
+      const type = document.getElementById('taskType').value;
+
+      try {
+        const res = await fetch(API + '/tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify({ orderId, workerId, type })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('taskMsg').innerHTML = `<div class="msg">Task #${data.id} (${type}) assigned successfully!</div>`;
+          loadTasksTab();
+        } else {
+          document.getElementById('taskMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to assign task') + '</div>';
+        }
+      } catch (e) {
+        document.getElementById('taskMsg').innerHTML = '<div class="err">Server error.</div>';
+      }
+    });
+
+    // ── DELIVERY TAB ──
+    async function loadDeliveryTab() {
+      await fetchUsers();
+      // Populate delivery partner select
+      const delivSelect = document.getElementById('delivPartnerId');
+      delivSelect.innerHTML = '<option value="">-- Choose Delivery Partner --</option>';
+      allUsers.filter(u => u.role === 'delivery').forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = `${d.name} (ID: ${d.id})`;
+        delivSelect.appendChild(opt);
+      });
+
+      // Load orders with DISPATCHED status
+      try {
+        const res = await fetch(API + '/orders', { headers: { Authorization: token } });
+        const orders = await res.json();
+        const dispatchedTbody = document.getElementById('dispatchedOrdersTable');
+        dispatchedTbody.innerHTML = '';
+        const orderSelect = document.getElementById('delivOrderId');
+        orderSelect.innerHTML = '<option value="">-- Choose Order --</option>';
+
+        const readyOrders = orders.filter(o => o.status === 'DISPATCHED');
+        if (readyOrders.length === 0) {
+          dispatchedTbody.innerHTML = '<tr><td colspan="6">No orders currently dispatched and ready for delivery.</td></tr>';
+        } else {
+          readyOrders.forEach(o => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${o.id}</td><td>${o.productId}</td><td>${o.quantity}</td>
+              <td class="status-${o.status}">${o.status}</td><td>${o.deliveryAddress}</td><td>${o.createdAt}</td>`;
+            dispatchedTbody.appendChild(tr);
+
+            const opt = document.createElement('option');
+            opt.value = o.id;
+            opt.textContent = `Order #${o.id} (Product #${o.productId}, Qty: ${o.quantity}, To: ${o.deliveryAddress})`;
+            orderSelect.appendChild(opt);
+          });
+        }
+      } catch (e) { console.error(e); }
+
+      // Load deliveries
+      try {
+        const dRes = await fetch(API + '/deliveries', { headers: { Authorization: token } });
+        const deliveries = await dRes.json();
+        const tbody = document.getElementById('allDeliveriesTable');
+        tbody.innerHTML = '';
+        if (deliveries.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4">No deliveries assigned yet.</td></tr>';
+        } else {
+          deliveries.forEach(d => {
+            const partner = allUsers.find(u => u.id === d.partnerId);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${d.id}</td><td>${d.orderId}</td><td>${partner ? partner.name : 'Partner #'+d.partnerId}</td>
+              <td class="status-${d.status}">${d.status}</td>`;
+            tbody.appendChild(tr);
+          });
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    document.getElementById('assignDeliveryForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const orderId = parseInt(document.getElementById('delivOrderId').value);
+      const partnerId = parseInt(document.getElementById('delivPartnerId').value);
+
+      try {
+        const res = await fetch(API + '/deliveries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify({ orderId, partnerId })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('deliveryMsg').innerHTML = `<div class="msg">Delivery #${data.id} assigned successfully!</div>`;
+          loadDeliveryTab();
+        } else {
+          document.getElementById('deliveryMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to assign delivery') + '</div>';
+        }
+      } catch (e) {
+        document.getElementById('deliveryMsg').innerHTML = '<div class="err">Server error.</div>';
+      }
+    });
+
+    loadInventory();
+  </script>
+</body>
+</html>

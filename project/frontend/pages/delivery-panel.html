@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Delivery Partner Panel</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Delivery Partner Panel</h1>
+    <span>Welcome, <strong id="userName"></strong> &nbsp;|&nbsp; <button class="logout-btn" onclick="logout()">Logout</button></span>
+  </header>
+  <div class="container">
+    <h2>My Assigned Deliveries</h2>
+    <div id="delivMsg"></div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Delivery ID</th>
+          <th>Order ID</th>
+          <th>Delivery Address</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="deliveryTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8080/api';
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    if (!token || (role !== 'delivery' && role !== 'admin')) {
+      window.location.href = 'login.html';
+    }
+    document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Delivery Partner';
+
+    function logout() {
+      fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    async function loadDeliveries() {
+      try {
+        let ordersMap = {};
+        try {
+          const ordRes = await fetch(API + '/orders', { headers: { Authorization: token } });
+          const orders = await ordRes.json();
+          orders.forEach(o => { ordersMap[o.id] = o; });
+        } catch (e) {}
+
+        const res = await fetch(API + '/deliveries', { headers: { Authorization: token } });
+        const deliveries = await res.json();
+        const tbody = document.getElementById('deliveryTable');
+        tbody.innerHTML = '';
+
+        if (!deliveries || deliveries.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5">No deliveries currently assigned to you.</td></tr>';
+          return;
+        }
+
+        deliveries.forEach(d => {
+          const tr = document.createElement('tr');
+          const order = ordersMap[d.orderId];
+          const address = order ? order.deliveryAddress : 'Order #' + d.orderId;
+
+          let actionBtn = '';
+          if (d.status === 'ASSIGNED') {
+            actionBtn = `<button class="small" onclick="updateDeliveryStatus(${d.id}, 'IN_TRANSIT')">Mark In Transit</button>`;
+          } else if (d.status === 'IN_TRANSIT') {
+            actionBtn = `<button class="small green" onclick="updateDeliveryStatus(${d.id}, 'DELIVERED')">Mark Delivered</button>`;
+          } else {
+            actionBtn = `<em>Delivered</em>`;
+          }
+
+          tr.innerHTML = `<td>${d.id}</td><td>${d.orderId}</td><td>${address}</td>
+            <td class="status-${d.status}">${d.status}</td><td>${actionBtn}</td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        document.getElementById('delivMsg').innerHTML = '<div class="err">Failed to load deliveries.</div>';
+      }
+    }
+
+    async function updateDeliveryStatus(deliveryId, newStatus) {
+      try {
+        const res = await fetch(API + '/deliveries/' + deliveryId + '/status', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify({ status: newStatus })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('delivMsg').innerHTML = `<div class="msg">Delivery #${deliveryId} marked as ${newStatus}!</div>`;
+          loadDeliveries();
+        } else {
+          document.getElementById('delivMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update delivery') + '</div>';
+        }
+      } catch (err) {
+        document.getElementById('delivMsg').innerHTML = '<div class="err">Server communication error.</div>';
+      }
+    }
+
+    loadDeliveries();
+  </script>
+</body>
+</html>

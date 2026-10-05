@@ -1,0 +1,4 @@
+id,customerId,productId,quantity,status,deliveryAddress,createdAt
+1,4,1,2,PENDING,Flat 201, Lotus Heights, Andheri East, Mumbai,2026-10-05 00:53:37
+2,4,2,1,PENDING,Plot 14, MIDC Industrial Area, Mumbai,2026-10-05 00:53:37
+3,4,5,1,DISPATCHED,Block C-4, Okhla Phase III, New Delhi,2026-10-05 00:53:37

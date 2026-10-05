@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Panel</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Admin Panel</h1>
+    <span>Welcome, <strong id="userName"></strong> &nbsp;|&nbsp; <button class="logout-btn" onclick="logout()">Logout</button></span>
+  </header>
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('products', this)">Products</button>
+      <button class="tab-btn" onclick="showTab('warehouses', this)">Warehouses</button>
+      <button class="tab-btn" onclick="showTab('users', this)">Users</button>
+    </div>
+
+    <div id="tab-products" class="tab-content active">
+      <h2>Products</h2>
+      <div id="prodMsg"></div>
+      <table><thead><tr><th>ID</th><th>Name</th><th>Price</th><th>Stock</th><th>Warehouse</th><th>Category</th></tr></thead>
+        <tbody id="prodTable"></tbody></table>
+      <form id="addProductForm">
+        <h3>Add New Product</h3>
+        <label>Name</label><input type="text" id="pName" required>
+        <label>Price (₹)</label><input type="number" id="pPrice" step="0.01" required>
+        <label>Stock Quantity</label><input type="number" id="pStock" required>
+        <label>Warehouse ID</label><input type="number" id="pWarehouse" required>
+        <label>Category</label><input type="text" id="pCategory" required>
+        <button type="submit" class="green">Add Product</button>
+      </form>
+    </div>
+
+    <div id="tab-warehouses" class="tab-content">
+      <h2>Warehouses</h2>
+      <div id="whMsg"></div>
+      <table><thead><tr><th>ID</th><th>Name</th><th>Location</th><th>Manager ID</th></tr></thead>
+        <tbody id="whTable"></tbody></table>
+      <form id="addWarehouseForm">
+        <h3>Add New Warehouse</h3>
+        <label>Name</label><input type="text" id="wName" required>
+        <label>Location</label><input type="text" id="wLocation" required>
+        <label>Manager ID</label><input type="number" id="wManager" required>
+        <button type="submit" class="green">Add Warehouse</button>
+      </form>
+    </div>
+
+    <div id="tab-users" class="tab-content">
+      <h2>All Users</h2>
+      <div id="userMsg"></div>
+      <table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+        <tbody id="userTable"></tbody></table>
+      <form id="addUserForm">
+        <h3>Add New User</h3>
+        <label>Name</label><input type="text" id="uName" required>
+        <label>Email</label><input type="email" id="uEmail" required>
+        <label>Password</label><input type="password" id="uPassword" required>
+        <label>Role</label>
+        <select id="uRole">
+          <option value="customer">Customer</option>
+          <option value="manager">Manager</option>
+          <option value="worker">Worker</option>
+          <option value="delivery">Delivery Partner</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button type="submit" class="green">Add User</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8080/api';
+    const token = localStorage.getItem('token');
+    if (!token || localStorage.getItem('role') !== 'admin') window.location.href = 'login.html';
+    document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Admin';
+
+    function showTab(name, btn) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+      if (name === 'products') loadProducts();
+      if (name === 'warehouses') loadWarehouses();
+      if (name === 'users') loadUsers();
+    }
+
+    function logout() {
+      fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    async function loadProducts() {
+      try {
+        const res = await fetch(API + '/products', { headers: { Authorization: token } });
+        const data = await res.json();
+        const tbody = document.getElementById('prodTable');
+        tbody.innerHTML = '';
+        data.forEach(p => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${p.id}</td><td>${p.name}</td><td>₹${p.price}</td><td>${p.stockQty}</td><td>${p.warehouseId}</td><td>${p.category}</td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('prodMsg').innerHTML = '<div class="err">Could not load products.</div>';
+      }
+    }
+
+    async function loadWarehouses() {
+      try {
+        const res = await fetch(API + '/warehouses', { headers: { Authorization: token } });
+        const data = await res.json();
+        const tbody = document.getElementById('whTable');
+        tbody.innerHTML = '';
+        data.forEach(w => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${w.id}</td><td>${w.name}</td><td>${w.location}</td><td>${w.managerId}</td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('whMsg').innerHTML = '<div class="err">Could not load warehouses.</div>';
+      }
+    }
+
+    async function loadUsers() {
+      try {
+        const res = await fetch(API + '/users', { headers: { Authorization: token } });
+        const data = await res.json();
+        const tbody = document.getElementById('userTable');
+        tbody.innerHTML = '';
+        data.forEach(u => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${u.id}</td><td>${u.name}</td><td>${u.email}</td><td>${u.role}</td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('userMsg').innerHTML = '<div class="err">Could not load users.</div>';
+      }
+    }
+
+    document.getElementById('addProductForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('pName').value,
+        price: parseFloat(document.getElementById('pPrice').value),
+        stockQty: parseInt(document.getElementById('pStock').value),
+        warehouseId: parseInt(document.getElementById('pWarehouse').value),
+        category: document.getElementById('pCategory').value
+      };
+      const res = await fetch(API + '/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: token },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      document.getElementById('prodMsg').innerHTML = res.ok ? '<div class="msg">Product added successfully!</div>' : '<div class="err">' + (data.error || 'Failed to add product') + '</div>';
+      if (res.ok) {
+        document.getElementById('addProductForm').reset();
+        loadProducts();
+      }
+    });
+
+    document.getElementById('addWarehouseForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('wName').value,
+        location: document.getElementById('wLocation').value,
+        managerId: parseInt(document.getElementById('wManager').value)
+      };
+      const res = await fetch(API + '/warehouses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: token },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      document.getElementById('whMsg').innerHTML = res.ok ? '<div class="msg">Warehouse added successfully!</div>' : '<div class="err">' + (data.error || 'Failed to add warehouse') + '</div>';
+      if (res.ok) {
+        document.getElementById('addWarehouseForm').reset();
+        loadWarehouses();
+      }
+    });
+
+    document.getElementById('addUserForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('uName').value,
+        email: document.getElementById('uEmail').value,
+        password: document.getElementById('uPassword').value,
+        role: document.getElementById('uRole').value
+      };
+      const res = await fetch(API + '/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: token },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      document.getElementById('userMsg').innerHTML = res.ok ? '<div class="msg">User added successfully!</div>' : '<div class="err">' + (data.error || 'Failed to add user') + '</div>';
+      if (res.ok) {
+        document.getElementById('addUserForm').reset();
+        loadUsers();
+      }
+    });
+
+    loadProducts();
+  </script>
+</body>
+</html>

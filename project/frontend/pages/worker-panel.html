@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Worker Panel</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Warehouse Worker Panel</h1>
+    <span>Welcome, <strong id="userName"></strong> &nbsp;|&nbsp; <button class="logout-btn" onclick="logout()">Logout</button></span>
+  </header>
+  <div class="container">
+    <h2>My Assigned Tasks</h2>
+    <div id="workerMsg"></div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Task ID</th>
+          <th>Order ID</th>
+          <th>Task Type</th>
+          <th>Current Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="workerTasksTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8080/api';
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    if (!token || (role !== 'worker' && role !== 'admin')) {
+      window.location.href = 'login.html';
+    }
+    document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Worker';
+
+    function logout() {
+      fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    async function loadTasks() {
+      try {
+        const res = await fetch(API + '/tasks', { headers: { Authorization: token } });
+        const tasks = await res.json();
+        const tbody = document.getElementById('workerTasksTable');
+        tbody.innerHTML = '';
+
+        if (!tasks || tasks.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5">No tasks assigned to you right now.</td></tr>';
+          return;
+        }
+
+        tasks.forEach(t => {
+          const tr = document.createElement('tr');
+          let actionBtn = '';
+          if (t.status === 'PENDING') {
+            actionBtn = `<button class="small" onclick="updateTaskStatus(${t.id}, 'IN_PROGRESS')">Start Task</button>`;
+          } else if (t.status === 'IN_PROGRESS') {
+            actionBtn = `<button class="small green" onclick="updateTaskStatus(${t.id}, 'DONE')">Complete Task</button>`;
+          } else {
+            actionBtn = `<em>Completed</em>`;
+          }
+
+          tr.innerHTML = `<td>${t.id}</td><td>${t.orderId}</td><td><strong>${t.type}</strong></td>
+            <td class="status-${t.status}">${t.status}</td><td>${actionBtn}</td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        document.getElementById('workerMsg').innerHTML = '<div class="err">Failed to load tasks.</div>';
+      }
+    }
+
+    async function updateTaskStatus(taskId, newStatus) {
+      try {
+        const res = await fetch(API + '/tasks/' + taskId + '/status', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify({ status: newStatus })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('workerMsg').innerHTML = `<div class="msg">Task #${taskId} updated to ${newStatus}!</div>`;
+          loadTasks();
+        } else {
+          document.getElementById('workerMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update task') + '</div>';
+        }
+      } catch (err) {
+        document.getElementById('workerMsg').innerHTML = '<div class="err">Server communication error.</div>';
+      }
+    }
+
+    loadTasks();
+  </script>
+</body>
+</html>
