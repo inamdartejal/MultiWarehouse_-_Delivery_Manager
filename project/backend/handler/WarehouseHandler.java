@@ -12,6 +12,7 @@ public class WarehouseHandler implements HttpHandler {
     public void handle(HttpExchange ex) throws IOException {
         if (BaseHandler.handleOptions(ex)) return;
 
+        String path = ex.getRequestURI().getPath();
         String method = ex.getRequestMethod().toUpperCase();
         String token = BaseHandler.getToken(ex);
         User user = DataStore.getUserFromToken(token);
@@ -26,6 +27,8 @@ public class WarehouseHandler implements HttpHandler {
                 handleGetWarehouses(ex);
             } else if (method.equals("POST")) {
                 handleCreateWarehouse(ex, user);
+            } else if (method.equals("DELETE")) {
+                handleDeleteWarehouse(ex, user, path);
             } else {
                 BaseHandler.sendResponse(ex, 405, "{\"error\":\"Method not allowed\"}");
             }
@@ -96,5 +99,42 @@ public class WarehouseHandler implements HttpHandler {
         }
 
         BaseHandler.sendResponse(ex, 201, w.toJSON());
+    }
+
+    private void handleDeleteWarehouse(HttpExchange ex, User user, String path) throws IOException {
+        if (!"admin".equalsIgnoreCase(user.role)) {
+            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin only\"}");
+            return;
+        }
+
+        int id = BaseHandler.extractId(path);
+        Warehouse w = DataStore.warehouseMap.get(id);
+        if (w == null) {
+            BaseHandler.sendResponse(ex, 404, "{\"error\":\"Warehouse not found\"}");
+            return;
+        }
+
+        for (model.Product p : DataStore.products) {
+            if (p.warehouseId == id) {
+                BaseHandler.sendResponse(ex, 400,
+                    "{\"error\":\"Cannot delete warehouse while products are still assigned to it. Delete or move its products first.\"}");
+                return;
+            }
+        }
+
+        boolean usersChanged = false;
+        for (User u : DataStore.users) {
+            if (u.warehouseId == id) {
+                u.warehouseId = 0;
+                usersChanged = true;
+            }
+        }
+        if (usersChanged) DataStore.saveUsers();
+
+        DataStore.warehouses.removeIf(wh -> wh.id == id);
+        DataStore.warehouseMap.remove(id);
+        DataStore.saveWarehouses();
+
+        BaseHandler.sendResponse(ex, 200, "{\"message\":\"Warehouse deleted successfully\"}");
     }
 }

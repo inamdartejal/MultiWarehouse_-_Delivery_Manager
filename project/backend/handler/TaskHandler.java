@@ -71,19 +71,81 @@ public class TaskHandler implements HttpHandler {
             return;
         }
 
-        Task task = new Task(DataStore.nextTaskId++, orderId, workerId, "PENDING", notes);
-        DataStore.tasks.add(task);
-        DataStore.taskMap.put(task.id, task);
-        DataStore.pendingTaskQueue.offer(task.id);
-
-        Order order = DataStore.orderMap.get(orderId);
-        if (order != null) {
-            order.status = "ASSIGNED";
-            DataStore.saveOrders();
+        User worker = DataStore.userMap.get(workerId);
+        if (worker == null || !"worker".equalsIgnoreCase(worker.role)) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Selected user is not a valid worker\"}");
+            return;
+        }
+        if ("manager".equalsIgnoreCase(user.role) && (user.warehouseId <= 0 || worker.warehouseId != user.warehouseId)) {
+            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: You can only assign tasks to workers in your assigned warehouse\"}");
+            return;
         }
 
-        DataStore.saveTasks();
-        BaseHandler.sendResponse(ex, 201, task.toJSON());
+        synchronized (DataStore.orders) {
+            Order order = DataStore.orderMap.get(orderId);
+            if (order == null) {
+                BaseHandler.sendResponse(ex, 404, "{\"error\":\"Order not found\"}");
+                return;
+            }
+            if (!"PENDING".equalsIgnoreCase(order.status)) {
+                BaseHandler.sendResponse(ex, 409, "{\"error\":\"Order has already been accepted or is no longer pending\"}");
+                return;
+            }
+
+            if ("manager".equalsIgnoreCase(user.role)) {
+                if (user.warehouseId <= 0) {
+                    BaseHandler.sendResponse(ex, 400, "{\"error\":\"You must be assigned to a warehouse to accept orders\"}");
+                    return;
+                }
+                if (order.warehouseId == 0) {
+                    // Open multi-warehouse order: first manager to accept claims it and deducts stock from their warehouse
+                    model.Product orderedProd = DataStore.productMap.get(order.productId);
+                    if (orderedProd == null) {
+                        BaseHandler.sendResponse(ex, 404, "{\"error\":\"Ordered product not found\"}");
+                        return;
+                    }
+                    model.Product whProd = null;
+                    for (model.Product p : DataStore.products) {
+                        if (p.warehouseId == user.warehouseId
+                            && p.name.trim().equalsIgnoreCase(orderedProd.name.trim())
+                            && p.stockQty >= order.quantity) {
+                            whProd = p;
+                            break;
+                        }
+                    }
+                    if (whProd == null) {
+                        BaseHandler.sendResponse(ex, 400, "{\"error\":\"Your warehouse does not have enough stock to accept this order\"}");
+                        return;
+                    }
+                    whProd.stockQty -= order.quantity;
+                    order.productId = whProd.id;
+                    order.warehouseId = user.warehouseId;
+                    DataStore.saveProducts();
+                } else if (order.warehouseId != user.warehouseId) {
+                    BaseHandler.sendResponse(ex, 403, "{\"error\":\"This order belongs to another warehouse or was already accepted\"}");
+                    return;
+                }
+            } else if ("admin".equalsIgnoreCase(user.role) && order.warehouseId == 0) {
+                model.Product orderedProd = DataStore.productMap.get(order.productId);
+                if (orderedProd == null || orderedProd.stockQty < order.quantity) {
+                    BaseHandler.sendResponse(ex, 400, "{\"error\":\"Insufficient stock to assign order\"}");
+                    return;
+                }
+                orderedProd.stockQty -= order.quantity;
+                order.warehouseId = orderedProd.warehouseId;
+                DataStore.saveProducts();
+            }
+
+            Task task = new Task(DataStore.nextTaskId++, orderId, workerId, "PENDING", notes);
+            DataStore.tasks.add(task);
+            DataStore.taskMap.put(task.id, task);
+            DataStore.pendingTaskQueue.offer(task.id);
+
+            order.status = "ASSIGNED";
+            DataStore.saveOrders();
+            DataStore.saveTasks();
+            BaseHandler.sendResponse(ex, 201, task.toJSON());
+        }
     }
 
     private void handleUpdateTaskStatus(HttpExchange ex, User user, String path) throws IOException {

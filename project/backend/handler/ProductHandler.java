@@ -35,6 +35,8 @@ public class ProductHandler implements HttpHandler {
                 handleCreateProduct(ex, user);
             } else if (method.equals("PUT")) {
                 handleUpdateProduct(ex, user, path);
+            } else if (method.equals("DELETE")) {
+                handleDeleteProduct(ex, user, path);
             } else {
                 BaseHandler.sendResponse(ex, 405, "{\"error\":\"Method not allowed\"}");
             }
@@ -190,5 +192,25 @@ public class ProductHandler implements HttpHandler {
 
         DataStore.saveProducts();
         BaseHandler.sendResponse(ex, 200, p.toJSON());
+    }
+
+    private void handleDeleteProduct(HttpExchange ex, User user, String path) throws IOException {
+        if (!"admin".equalsIgnoreCase(user.role)) {
+            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin only\"}");
+            return;
+        }
+
+        int id = BaseHandler.extractId(path);
+        Product p = DataStore.productMap.get(id);
+        if (p == null) {
+            BaseHandler.sendResponse(ex, 404, "{\"error\":\"Product not found\"}");
+            return;
+        }
+
+        DataStore.products.removeIf(prod -> prod.id == id);
+        DataStore.productMap.remove(id);
+        DataStore.saveProducts();
+
+        BaseHandler.sendResponse(ex, 200, "{\"message\":\"Product deleted successfully\"}");
     }
 }

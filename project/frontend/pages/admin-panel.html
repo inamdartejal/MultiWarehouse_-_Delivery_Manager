@@ -75,44 +75,39 @@
     }
     .analysis-cards-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
     }
-    .analysis-card {
+    .wh-tab-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      border-top: 3px solid #2c3e50;
+      padding: 14px 16px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: bold;
+      color: #2c3e50;
+      cursor: pointer;
+    }
+    .wh-tab-card:hover {
+      background: #eaf2f8;
+      border-color: #2980b9;
+    }
+    .wh-tab-card.active {
+      background: #2c3e50;
+      color: #ffffff;
+      border-color: #2c3e50;
+    }
+    .analysis-table-card {
       background: #ffffff;
       border: 1px solid #ccc;
       padding: 16px;
+      margin-bottom: 20px;
     }
-    .analysis-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid #eee;
-      padding-bottom: 8px;
-      margin-bottom: 12px;
-    }
-    .analysis-metric-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      font-size: 13px;
+    .analysis-table-card h3 {
       margin-bottom: 10px;
-    }
-    .analysis-metric-item {
-      background: #f9f9f9;
-      border: 1px solid #e6e6e6;
-      padding: 8px 10px;
-    }
-    .stock-bar-wrap {
-      background: #ecf0f1;
-      height: 10px;
-      width: 100%;
-      margin-top: 6px;
-    }
-    .stock-bar-fill {
-      background: #27ae60;
-      height: 100%;
+      color: #2c3e50;
     }
     .img-preview-box {
       width: 120px;
@@ -147,13 +142,18 @@
       <button class="tab-btn" onclick="showTab('analysis', this)">Warehouse Analysis</button>
     </div>
 
-    <!-- TAB 1: Products (Cards + Image Upload/URL + No Initial Stock Input) -->
+    <!-- TAB 1: Products (Cards + Toggleable Add Product Form) -->
     <div id="tab-products" class="tab-content active">
-      <h2>Products</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <h2 style="margin-bottom:0;">Products</h2>
+        <button type="button" id="openAddProductBtn" class="green" onclick="toggleAddProductForm(true)">Add New Product</button>
+      </div>
       <div id="prodMsg"></div>
-      <div id="prodCardsGrid" class="admin-cards-grid"></div>
+      <div id="prodCatalogView">
+        <div id="prodCardsGrid" class="admin-cards-grid"></div>
+      </div>
 
-      <form id="addProductForm">
+      <form id="addProductForm" style="display:none;">
         <h3>Add New Product</h3>
         <label>Name</label><input type="text" id="pName" required>
         <label>Price (&#8377;)</label><input type="number" id="pPrice" step="0.01" min="1" required>
@@ -168,6 +168,7 @@
         <input type="file" id="pImageFile" accept="image/*">
         <div class="img-preview-box" id="pImgPreviewBox">No image selected</div>
         <button type="submit" class="green">Add Product</button>
+        <button type="button" onclick="toggleAddProductForm(false)">Cancel</button>
       </form>
     </div>
 
@@ -176,7 +177,7 @@
       <h2>Warehouses</h2>
       <div id="whMsg"></div>
       <table>
-        <thead><tr><th>ID</th><th>Name</th><th>Location</th><th>Assigned Manager</th></tr></thead>
+        <thead><tr><th>ID</th><th>Name</th><th>Location</th><th>Assigned Manager</th><th>Action</th></tr></thead>
         <tbody id="whTable"></tbody>
       </table>
       <form id="addWarehouseForm">
@@ -219,27 +220,32 @@
 
     <!-- TAB 4: Warehouse Analysis -->
     <div id="tab-analysis" class="tab-content">
-      <h2>Warehouse Analysis &amp; Performance</h2>
+      <h2>Warehouse Analysis</h2>
       <div id="analysisMsg"></div>
-      <div id="analysisKpis" class="kpi-grid"></div>
+      <p style="font-size:13px; color:#555; margin-bottom:12px;">Click a warehouse below to view its staff and product stock tables.</p>
       <div id="analysisCards" class="analysis-cards-grid"></div>
-      <h3>Warehouse Comparison Summary</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Warehouse</th>
-            <th>Location</th>
-            <th>Manager</th>
-            <th>Workers</th>
-            <th>Product SKUs</th>
-            <th>Total Stock</th>
-            <th>Low Stock (&lt;10)</th>
-            <th>Inventory Value</th>
-            <th>Orders</th>
-          </tr>
-        </thead>
-        <tbody id="analysisTableBody"></tbody>
-      </table>
+
+      <div id="analysisDetailArea" style="display:none;">
+        <div class="analysis-table-card">
+          <h3 id="analysisStaffTitle">Warehouse Personnel</h3>
+          <table style="margin-bottom:0;">
+            <thead>
+              <tr><th>Role</th><th>Name</th><th>Email</th><th>Mobile</th></tr>
+            </thead>
+            <tbody id="analysisStaffTable"></tbody>
+          </table>
+        </div>
+
+        <div class="analysis-table-card">
+          <h3 id="analysisStockTitle">Product Stock &amp; Quantities</h3>
+          <table style="margin-bottom:0;">
+            <thead>
+              <tr><th>Product ID</th><th>Product Name</th><th>Category</th><th>Price (&#8377;)</th><th>Quantity</th><th>Status</th></tr>
+            </thead>
+            <tbody id="analysisStockTable"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -356,12 +362,16 @@
               <strong style="font-size:15px; color:#2c3e50;">${escapeHtml(p.name)}</strong>
               <span style="color:#555;">${escapeHtml(p.description || 'Electronics product')}</span>
               <div><strong>Warehouse:</strong> ${escapeHtml(whName)}</div>
-              <div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px solid #eee;">
+              <div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px solid #eee;">
                 <strong>&#8377;${Number(p.price).toLocaleString('en-IN')}</strong>
                 <span style="font-weight:bold; color:${p.stockQty < 10 ? '#c0392b' : '#27ae60'};">Stock: ${p.stockQty}</span>
               </div>
+              <div style="display:flex; justify-content:flex-end; padding-top:6px;">
+                <button type="button" class="small red del-prod-btn">Delete Product</button>
+              </div>
             </div>
           `;
+          card.querySelector('.del-prod-btn').addEventListener('click', () => deleteProduct(p.id, p.name));
           const imgEl = card.querySelector('img');
           if (!hasCustom) {
             imgEl.style.objectFit = 'contain';
@@ -405,7 +415,8 @@
           const mgr = userMap[w.managerId];
           const mgrLabel = mgr ? `${mgr.name} (${mgr.email})` : (w.managerId > 0 ? `User ${w.managerId}` : 'Unassigned');
           const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${w.id}</td><td>${escapeHtml(w.name)}</td><td>${escapeHtml(w.location)}</td><td>${escapeHtml(mgrLabel)}</td>`;
+          tr.innerHTML = `<td>${w.id}</td><td>${escapeHtml(w.name)}</td><td>${escapeHtml(w.location)}</td><td>${escapeHtml(mgrLabel)}</td><td><button type="button" class="small red del-wh-btn">Delete</button></td>`;
+          tr.querySelector('.del-wh-btn').addEventListener('click', () => deleteWarehouse(w.id, w.name));
           tbody.appendChild(tr);
         });
 
@@ -422,6 +433,44 @@
           });
       } catch (e) {
         document.getElementById('whMsg').innerHTML = '<div class="err">Could not load warehouses.</div>';
+      }
+    }
+
+    async function deleteProduct(productId, productName) {
+      if (!confirm(`Delete product "${productName}"?`)) return;
+      try {
+        const res = await fetch(API + '/products/' + productId, {
+          method: 'DELETE',
+          headers: { Authorization: token }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          document.getElementById('prodMsg').innerHTML = `<div class="msg">Product "${escapeHtml(productName)}" deleted successfully.</div>`;
+          loadProducts();
+        } else {
+          document.getElementById('prodMsg').innerHTML = '<div class="err">' + escapeHtml(data.error || 'Failed to delete product') + '</div>';
+        }
+      } catch (e) {
+        document.getElementById('prodMsg').innerHTML = '<div class="err">Server error while deleting product.</div>';
+      }
+    }
+
+    async function deleteWarehouse(warehouseId, warehouseName) {
+      if (!confirm(`Delete warehouse "${warehouseName}"?`)) return;
+      try {
+        const res = await fetch(API + '/warehouses/' + warehouseId, {
+          method: 'DELETE',
+          headers: { Authorization: token }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          document.getElementById('whMsg').innerHTML = `<div class="msg">Warehouse "${escapeHtml(warehouseName)}" deleted successfully.</div>`;
+          loadWarehouses();
+        } else {
+          document.getElementById('whMsg').innerHTML = '<div class="err">' + escapeHtml(data.error || 'Failed to delete warehouse') + '</div>';
+        }
+      } catch (e) {
+        document.getElementById('whMsg').innerHTML = '<div class="err">Server error while deleting warehouse.</div>';
       }
     }
 
@@ -505,88 +554,97 @@
       }
     }
 
+    let selectedAnalysisWhId = null;
+
+    function toggleAddProductForm(show) {
+      const form = document.getElementById('addProductForm');
+      const catalogView = document.getElementById('prodCatalogView');
+      const openBtn = document.getElementById('openAddProductBtn');
+      form.style.display = show ? 'block' : 'none';
+      catalogView.style.display = show ? 'none' : 'block';
+      openBtn.style.display = show ? 'none' : 'inline-block';
+      if (show) form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function selectWarehouseAnalysis(warehouseId) {
+      selectedAnalysisWhId = Number(warehouseId);
+      const w = allWarehouses.find(wh => Number(wh.id) === selectedAnalysisWhId);
+      if (!w) return;
+
+      document.querySelectorAll('#analysisCards .wh-tab-card').forEach(card => {
+        card.classList.toggle('active', Number(card.getAttribute('data-wh-id')) === selectedAnalysisWhId);
+      });
+
+      document.getElementById('analysisStaffTitle').textContent = `Personnel — ${w.name}`;
+      document.getElementById('analysisStockTitle').textContent = `Product Stock — ${w.name}`;
+
+      // Table 1: Personnel (Assigned Manager + Workers)
+      const staffTbody = document.getElementById('analysisStaffTable');
+      staffTbody.innerHTML = '';
+      const mgr = allUsers.find(u => u.role === 'manager' && (u.id === w.managerId || u.warehouseId === w.id));
+      const workers = allUsers.filter(u => u.role === 'worker' && Number(u.warehouseId) === Number(w.id));
+      const staffList = [];
+      if (mgr) staffList.push(mgr);
+      workers.forEach(wk => staffList.push(wk));
+
+      if (staffList.length === 0) {
+        staffTbody.innerHTML = '<tr><td colspan="4">No manager or workers assigned to this warehouse.</td></tr>';
+      } else {
+        staffList.forEach(person => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td><strong>${escapeHtml(person.role.toUpperCase())}</strong></td><td>${escapeHtml(person.name)}</td><td>${escapeHtml(person.email)}</td><td>${escapeHtml(person.phone || '-')}</td>`;
+          staffTbody.appendChild(tr);
+        });
+      }
+
+      // Table 2: Product Stock & Quantities
+      const stockTbody = document.getElementById('analysisStockTable');
+      stockTbody.innerHTML = '';
+      const whProducts = allProducts.filter(p => Number(p.warehouseId) === Number(w.id));
+      if (whProducts.length === 0) {
+        stockTbody.innerHTML = '<tr><td colspan="6">No products stocked in this warehouse.</td></tr>';
+      } else {
+        whProducts.forEach(p => {
+          const qty = Number(p.stockQty || 0);
+          let statusHtml = '<span style="color:#27ae60; font-weight:bold;">In Stock</span>';
+          if (qty <= 0) statusHtml = '<span style="color:#c0392b; font-weight:bold;">Out of Stock</span>';
+          else if (qty < 10) statusHtml = '<span style="color:#e67e22; font-weight:bold;">Low Stock</span>';
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${p.id}</td><td><strong>${escapeHtml(p.name)}</strong></td><td>${escapeHtml(p.category)}</td><td>&#8377;${Number(p.price).toLocaleString('en-IN')}</td><td><strong>${qty}</strong></td><td>${statusHtml}</td>`;
+          stockTbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById('analysisDetailArea').style.display = 'block';
+    }
+
     async function loadAnalysis() {
       try {
         await fetchCoreData();
-        const oRes = await fetch(API + '/orders', { headers: { Authorization: token } });
-        allOrders = oRes.ok ? await oRes.json() : [];
-
-        const totalUnits = allProducts.reduce((s, p) => s + Number(p.stockQty || 0), 0);
-        const totalWorkers = allUsers.filter(u => u.role === 'worker').length;
-        const totalValue = allProducts.reduce((s, p) => s + (Number(p.price || 0) * Number(p.stockQty || 0)), 0);
-
-        document.getElementById('analysisKpis').innerHTML = `
-          <div class="kpi-card"><strong>${allWarehouses.length}</strong><span>Total Warehouses</span></div>
-          <div class="kpi-card"><strong>${allProducts.length}</strong><span>Total Product SKUs</span></div>
-          <div class="kpi-card"><strong>${totalUnits}</strong><span>Total Units in Stock</span></div>
-          <div class="kpi-card"><strong>${totalWorkers}</strong><span>Warehouse Workers</span></div>
-          <div class="kpi-card"><strong>&#8377;${totalValue.toLocaleString('en-IN')}</strong><span>Total Stock Value</span></div>
-        `;
-
-        const prodMap = {};
-        allProducts.forEach(p => { prodMap[p.id] = p; });
-
         const cardsEl = document.getElementById('analysisCards');
-        const tbody = document.getElementById('analysisTableBody');
         cardsEl.innerHTML = '';
-        tbody.innerHTML = '';
+
+        if (allWarehouses.length === 0) {
+          cardsEl.innerHTML = '<div style="grid-column:1/-1; background:#fff; border:1px solid #ccc; padding:16px;">No warehouses found.</div>';
+          document.getElementById('analysisDetailArea').style.display = 'none';
+          return;
+        }
 
         allWarehouses.forEach(w => {
-          const whProducts = allProducts.filter(p => Number(p.warehouseId) === Number(w.id));
-          const whUnits = whProducts.reduce((s, p) => s + Number(p.stockQty || 0), 0);
-          const lowStockCount = whProducts.filter(p => Number(p.stockQty) < 10).length;
-          const whValue = whProducts.reduce((s, p) => s + (Number(p.price || 0) * Number(p.stockQty || 0)), 0);
-
-          const mgr = allUsers.find(u => u.role === 'manager' && (u.id === w.managerId || u.warehouseId === w.id));
-          const mgrText = mgr ? `${mgr.name}` : 'Unassigned';
-
-          const workers = allUsers.filter(u => u.role === 'worker' && Number(u.warehouseId) === Number(w.id));
-          const workerNames = workers.length > 0 ? workers.map(wk => wk.name).join(', ') : 'None assigned';
-
-          const whOrders = allOrders.filter(o => {
-            const p = prodMap[o.productId];
-            return p && Number(p.warehouseId) === Number(w.id);
-          });
-          const pendingOrd = whOrders.filter(o => o.status === 'PENDING').length;
-          const deliveredOrd = whOrders.filter(o => o.status === 'DELIVERED').length;
-
-          const stockPct = totalUnits > 0 ? Math.round((whUnits / totalUnits) * 100) : 0;
-
-          const card = document.createElement('div');
-          card.className = 'analysis-card';
-          card.innerHTML = `
-            <div class="analysis-card-header">
-              <div>
-                <h3 style="margin:0; color:#2c3e50;">${escapeHtml(w.name)}</h3>
-                <span style="font-size:12px; color:#555;">Location: ${escapeHtml(w.location)}</span>
-              </div>
-              <span style="background:#2c3e50; color:#fff; padding:3px 9px; font-size:12px; font-weight:bold;">${stockPct}% of stock</span>
-            </div>
-            <div class="analysis-metric-grid">
-              <div class="analysis-metric-item"><strong>Manager:</strong><br>${escapeHtml(mgrText)}</div>
-              <div class="analysis-metric-item"><strong>Workers (${workers.length}):</strong><br>${escapeHtml(workerNames)}</div>
-              <div class="analysis-metric-item"><strong>Stock:</strong><br>${whProducts.length} SKUs / ${whUnits} units</div>
-              <div class="analysis-metric-item"><strong>Orders:</strong><br>${whOrders.length} total (${pendingOrd} pending, ${deliveredOrd} delivered)</div>
-            </div>
-            <div style="font-size:12px; color:#555;">Stock Share (${stockPct}%)${lowStockCount > 0 ? ' &bull; <strong style="color:#c0392b;">' + lowStockCount + ' low-stock items</strong>' : ''}</div>
-            <div class="stock-bar-wrap"><div class="stock-bar-fill" style="width:${stockPct}%;"></div></div>
-          `;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'wh-tab-card';
+          card.setAttribute('data-wh-id', w.id);
+          card.textContent = w.name;
+          card.onclick = () => selectWarehouseAnalysis(w.id);
           cardsEl.appendChild(card);
-
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td><strong>${escapeHtml(w.name)}</strong></td>
-            <td>${escapeHtml(w.location)}</td>
-            <td>${escapeHtml(mgrText)}</td>
-            <td>${workers.length}</td>
-            <td>${whProducts.length}</td>
-            <td>${whUnits}</td>
-            <td style="color:${lowStockCount > 0 ? '#c0392b' : '#27ae60'}; font-weight:bold;">${lowStockCount}</td>
-            <td>&#8377;${whValue.toLocaleString('en-IN')}</td>
-            <td>${whOrders.length}</td>
-          `;
-          tbody.appendChild(tr);
         });
+
+        const initialId = (selectedAnalysisWhId && allWarehouses.some(w => Number(w.id) === selectedAnalysisWhId))
+          ? selectedAnalysisWhId
+          : allWarehouses[0].id;
+        selectWarehouseAnalysis(initialId);
       } catch (e) {
         document.getElementById('analysisMsg').innerHTML = '<div class="err">Could not load warehouse analysis.</div>';
       }
@@ -616,6 +674,7 @@
         document.getElementById('addProductForm').reset();
         uploadedProductImage = '';
         document.getElementById('pImgPreviewBox').textContent = 'No image selected';
+        toggleAddProductForm(false);
         loadProducts();
       }
     });

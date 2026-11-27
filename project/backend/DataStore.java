@@ -183,6 +183,10 @@ public class DataStore {
                 if (line.trim().isEmpty()) continue;
                 Order o = Order.fromCSV(line);
                 if (o != null) {
+                    if (o.warehouseId < 0) {
+                        Product pr = productMap.get(o.productId);
+                        o.warehouseId = (pr != null) ? pr.warehouseId : 0;
+                    }
                     orders.add(o);
                     orderMap.put(o.id, o);
                     if (o.id >= nextOrderId) nextOrderId = o.id + 1;
@@ -257,7 +261,7 @@ public class DataStore {
         File f = getFile("orders.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,customerId,productId,quantity,status,deliveryAddress,createdAt,nearAddress,paymentMode,contactPhone\n");
+            bw.write("id,customerId,productId,quantity,status,deliveryAddress,createdAt,nearAddress,paymentMode,contactPhone,warehouseId\n");
             for (Order o : orders) { bw.write(o.toCSV()); bw.newLine(); }
         } catch (Exception ignored) {}
     }

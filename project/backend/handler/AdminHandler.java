@@ -42,10 +42,18 @@ public class AdminHandler implements HttpHandler {
             return;
         }
 
+        boolean isManager = "manager".equalsIgnoreCase(user.role);
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < DataStore.users.size(); i++) {
-            if (i > 0) sb.append(",");
-            sb.append(DataStore.users.get(i).toJSON());
+        boolean first = true;
+        for (User u : DataStore.users) {
+            if (isManager) {
+                boolean isOwnWorker = "worker".equalsIgnoreCase(u.role) && user.warehouseId > 0 && u.warehouseId == user.warehouseId;
+                boolean isDelivery = "delivery".equalsIgnoreCase(u.role);
+                if (!isOwnWorker && !isDelivery) continue;
+            }
+            if (!first) sb.append(",");
+            sb.append(u.toJSON());
+            first = false;
         }
         sb.append("]");
         BaseHandler.sendResponse(ex, 200, sb.toString());

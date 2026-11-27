@@ -132,20 +132,8 @@
         <label for="nearAddr">Near Address / Landmark</label>
         <input type="text" id="nearAddr" placeholder="e.g. Near City Mall, Opposite Metro Station">
 
-        <label>Contact Mobile Number for Delivery</label>
-        <div class="phone-choice-group">
-          <label class="phone-radio-label" id="samePhoneOptionWrap">
-            <input type="radio" name="phoneChoice" value="registered" id="radioRegistered" checked>
-            <span id="registeredPhoneLabel">Use registered mobile number</span>
-          </label>
-          <label class="phone-radio-label" style="margin-bottom:0;">
-            <input type="radio" name="phoneChoice" value="other" id="radioOther">
-            <span>Use another mobile number</span>
-          </label>
-          <div id="otherPhoneWrap" style="display:none; margin-top:10px;">
-            <input type="tel" id="otherPhoneInput" placeholder="Enter 10-digit mobile number" style="margin-bottom:0;">
-          </div>
-        </div>
+        <label for="contactPhone">Mobile Number</label>
+        <input type="tel" id="contactPhone" placeholder="Enter 10-digit mobile number" required>
 
         <label for="paymentMode">Mode of Payment</label>
         <select id="paymentMode">
@@ -163,7 +151,7 @@
 
   <script src="../js/common.js"></script>
   <script>
-    const { buildFallbackProductSvg: buildFallbackSvg, logoutUser } = window.AppUtils;
+    const { buildFallbackProductSvg: buildFallbackSvg, groupProductsByName, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
     const role = localStorage.getItem('role');
@@ -178,30 +166,6 @@
     function logout() {
       logoutUser(API, token, 'login.html');
     }
-
-    function updatePhoneUi() {
-      const radioReg = document.getElementById('radioRegistered');
-      const radioOther = document.getElementById('radioOther');
-      const regWrap = document.getElementById('samePhoneOptionWrap');
-      const regLabel = document.getElementById('registeredPhoneLabel');
-      const otherWrap = document.getElementById('otherPhoneWrap');
-      const otherInput = document.getElementById('otherPhoneInput');
-
-      if (registeredPhone) {
-        regWrap.style.display = 'flex';
-        regLabel.textContent = 'Use registered mobile number (' + registeredPhone + ')';
-      } else {
-        regWrap.style.display = 'none';
-        radioOther.checked = true;
-      }
-
-      const useOther = radioOther.checked;
-      otherWrap.style.display = useOther ? 'block' : 'none';
-      otherInput.required = useOther;
-    }
-
-    document.getElementById('radioRegistered').addEventListener('change', updatePhoneUi);
-    document.getElementById('radioOther').addEventListener('change', updatePhoneUi);
 
     function updateTotal() {
       if (!selectedProduct) return;
@@ -234,20 +198,25 @@
             localStorage.setItem('userPhone', me.phone);
           }
         }
-        updatePhoneUi();
+        if (registeredPhone) {
+          document.getElementById('contactPhone').value = registeredPhone;
+        }
 
         const products = await prodRes.json();
         const warehouses = whRes.ok ? await whRes.json() : [];
         const whMap = {};
         if (Array.isArray(warehouses)) warehouses.forEach(w => { whMap[w.id] = w; });
 
-        selectedProduct = Array.isArray(products) ? products.find(p => p.id === productId) : null;
-        if (!selectedProduct) {
+        const rawMatch = Array.isArray(products) ? products.find(p => p.id === productId) : null;
+        if (!rawMatch) {
           document.getElementById('orderMsg').innerHTML = '<div class="err">Selected product was not found. <a href="customer-panel.html">Return to products</a></div>';
           return;
         }
 
-        const wh = whMap[selectedProduct.warehouseId];
+        const grouped = groupProductsByName(products, whMap);
+        selectedProduct = grouped.find(g => g.name.trim().toLowerCase() === rawMatch.name.trim().toLowerCase()) || rawMatch;
+        const maxQty = selectedProduct.maxSingleStock !== undefined ? selectedProduct.maxSingleStock : selectedProduct.stockQty;
+
         const fallback = buildFallbackSvg(selectedProduct.name);
         const imgEl = document.getElementById('prodImg');
         if (selectedProduct.imageUrl && selectedProduct.imageUrl.trim()) {
@@ -267,13 +236,15 @@
         document.getElementById('prodName').textContent = selectedProduct.name;
         document.getElementById('prodDesc').textContent = selectedProduct.description || 'Quality electronics item dispatched directly from our regional warehouse.';
         document.getElementById('prodCat').textContent = selectedProduct.category;
-        document.getElementById('prodWh').textContent = wh ? `${wh.name} (${wh.location})` : `Warehouse ${selectedProduct.warehouseId}`;
+        document.getElementById('prodWh').textContent = selectedProduct.warehouseLabel || `Warehouse ${rawMatch.warehouseId}`;
         document.getElementById('prodPrice').innerHTML = '&#8377;' + Number(selectedProduct.price).toLocaleString('en-IN');
-        document.getElementById('prodStock').textContent = selectedProduct.stockQty + ' units';
+        document.getElementById('prodStock').textContent = selectedProduct.warehouseCount > 1
+          ? `${selectedProduct.stockQty} total (up to ${maxQty} per order)`
+          : `${maxQty} units`;
 
         const qtyInput = document.getElementById('orderQty');
-        qtyInput.max = Math.max(1, selectedProduct.stockQty);
-        if (selectedProduct.stockQty <= 0) {
+        qtyInput.max = Math.max(1, maxQty);
+        if (maxQty <= 0) {
           document.getElementById('confirmOrderBtn').disabled = true;
           document.getElementById('confirmOrderBtn').textContent = 'Out of Stock';
         }
@@ -292,13 +263,11 @@
       const deliveryAddress = document.getElementById('deliveryAddr').value.trim();
       const nearAddress = document.getElementById('nearAddr').value.trim();
       const paymentMode = document.getElementById('paymentMode').value;
-
-      const useRegistered = document.getElementById('radioRegistered').checked && registeredPhone;
-      const contactPhone = useRegistered ? registeredPhone : document.getElementById('otherPhoneInput').value.trim();
+      const contactPhone = document.getElementById('contactPhone').value.trim();
       const phoneDigits = contactPhone.replace(/[^0-9]/g, '');
 
       if (phoneDigits.length < 10) {
-        document.getElementById('orderMsg').innerHTML = '<div class="err">Please provide a valid 10-digit mobile number for delivery contact.</div>';
+        document.getElementById('orderMsg').innerHTML = '<div class="err">Please enter a valid 10-digit mobile number.</div>';
         return;
       }
 

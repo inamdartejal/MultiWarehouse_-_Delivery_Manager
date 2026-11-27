@@ -1,5 +1,5 @@
 (function () {
-  const { escapeHtml, buildFallbackProductSvg, getProductDescription } = window.AppUtils;
+  const { escapeHtml, buildFallbackProductSvg, getProductDescription, groupProductsByName } = window.AppUtils;
   const API = 'http://localhost:8080/api';
   const ROLE_DASHBOARDS = {
     admin: 'pages/admin-panel.html',
@@ -46,10 +46,11 @@
     const statWh = document.getElementById('statWarehouses');
     const statProd = document.getElementById('statProducts');
     const statUnits = document.getElementById('statUnits');
+    const uniqueProds = groupProductsByName(catalogProducts, warehouseMap);
     const totalUnits = catalogProducts.reduce(function (sum, p) { return sum + Number(p.stockQty || 0); }, 0);
 
     if (statWh) statWh.textContent = String(warehousesList.length);
-    if (statProd) statProd.textContent = String(catalogProducts.length);
+    if (statProd) statProd.textContent = String(uniqueProds.length);
     if (statUnits) statUnits.textContent = String(totalUnits);
   }
 
@@ -135,15 +136,18 @@
     const whFilter = warehouseSelect ? warehouseSelect.value : 'ALL';
     const category = categorySelect ? categorySelect.value : 'ALL';
 
-    const filtered = catalogProducts.filter(function (p) {
+    const sourceList = (whFilter === 'ALL')
+      ? groupProductsByName(catalogProducts, warehouseMap)
+      : catalogProducts.filter(function (p) { return String(p.warehouseId) === whFilter; });
+
+    const filtered = sourceList.filter(function (p) {
       const desc = getProductDescription(p).toLowerCase();
       const matchesQuery = !query ||
         String(p.name).toLowerCase().includes(query) ||
         String(p.category).toLowerCase().includes(query) ||
         desc.includes(query);
-      const matchesWh = whFilter === 'ALL' || String(p.warehouseId) === whFilter;
       const matchesCat = category === 'ALL' || p.category === category;
-      return matchesQuery && matchesWh && matchesCat;
+      return matchesQuery && matchesCat;
     });
 
     grid.innerHTML = '';
@@ -155,7 +159,9 @@
 
     filtered.forEach(function (p) {
       const wh = warehouseMap[p.warehouseId];
-      const whLabel = wh ? (wh.name + ' (' + wh.location + ')') : ('Warehouse ' + p.warehouseId);
+      const whLabel = p.warehouseLabel
+        ? p.warehouseLabel
+        : (wh ? (wh.name + ' (' + wh.location + ')') : ('Warehouse ' + p.warehouseId));
       const fallbackSvg = buildFallbackProductSvg(p.name, p.category);
       const hasCustomImg = p.imageUrl && p.imageUrl.trim().length > 0;
       const imgSrc = hasCustomImg ? p.imageUrl.trim() : fallbackSvg;

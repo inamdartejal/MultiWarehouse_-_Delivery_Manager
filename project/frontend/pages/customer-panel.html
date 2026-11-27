@@ -250,7 +250,7 @@
 
   <script src="../js/common.js"></script>
   <script>
-    const { escapeHtml, buildFallbackProductSvg: buildFallbackSvg, getProductDescription: getProductDesc, logoutUser } = window.AppUtils;
+    const { escapeHtml, buildFallbackProductSvg: buildFallbackSvg, getProductDescription: getProductDesc, groupProductsByName, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
     const role = localStorage.getItem('role');
@@ -280,7 +280,8 @@
       const search = document.getElementById('prodSearch').value.trim().toLowerCase();
       const cat = document.getElementById('prodCatFilter').value;
 
-      const filtered = allProducts.filter(p => {
+      const uniqueProducts = groupProductsByName(allProducts, allWarehouses);
+      const filtered = uniqueProducts.filter(p => {
         const matchQ = !search || String(p.name).toLowerCase().includes(search) || String(p.category).toLowerCase().includes(search);
         const matchC = cat === 'ALL' || p.category === cat;
         return matchQ && matchC;
@@ -293,8 +294,7 @@
       }
 
       filtered.forEach(p => {
-        const wh = allWarehouses[p.warehouseId];
-        const whLabel = wh ? `${wh.name} (${wh.location})` : `Warehouse ${p.warehouseId}`;
+        const whLabel = p.warehouseLabel || 'Warehouse 1';
         const fallback = buildFallbackSvg(p.name);
         const hasCustomImg = p.imageUrl && p.imageUrl.trim().length > 0;
         const imgSrc = hasCustomImg ? p.imageUrl.trim() : fallback;

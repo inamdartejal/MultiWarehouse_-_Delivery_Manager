@@ -59,6 +59,8 @@ public class OrderHandler implements HttpHandler {
         String resolvedPhone = (o.contactPhone != null && !o.contactPhone.trim().isEmpty())
             ? o.contactPhone.trim()
             : ((customer != null && customer.phone != null) ? customer.phone.trim() : "");
+        model.Warehouse wh = (o.warehouseId > 0) ? DataStore.warehouseMap.get(o.warehouseId) : null;
+        String warehouseName = (wh != null) ? wh.name : (o.warehouseId == 0 ? "Open to Matching Warehouses" : ("Warehouse " + o.warehouseId));
 
         String base = o.toJSON();
         // Inject computed display fields before closing brace
@@ -67,7 +69,22 @@ public class OrderHandler implements HttpHandler {
             + ",\"productName\":\"" + escapeJSON(productName) + "\""
             + ",\"unitPrice\":" + unitPrice
             + ",\"totalAmount\":" + totalAmount
-            + ",\"resolvedPhone\":\"" + escapeJSON(resolvedPhone) + "\"}";
+            + ",\"resolvedPhone\":\"" + escapeJSON(resolvedPhone) + "\""
+            + ",\"warehouseName\":\"" + escapeJSON(warehouseName) + "\"}";
+    }
+
+    private boolean warehouseCanFulfillOpenOrder(Order o, int warehouseId) {
+        if (warehouseId <= 0 || o.warehouseId != 0 || !"PENDING".equalsIgnoreCase(o.status)) return false;
+        Product orderedProd = DataStore.productMap.get(o.productId);
+        if (orderedProd == null) return false;
+        for (Product p : DataStore.products) {
+            if (p.warehouseId == warehouseId
+                && p.name.trim().equalsIgnoreCase(orderedProd.name.trim())
+                && p.stockQty >= o.quantity) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void handleGetOrders(HttpExchange ex, User user) throws IOException {
@@ -82,11 +99,20 @@ public class OrderHandler implements HttpHandler {
                     first = false;
                 }
             }
-        } else if ("manager".equalsIgnoreCase(user.role) || "admin".equalsIgnoreCase(user.role)) {
+        } else if ("admin".equalsIgnoreCase(user.role)) {
             for (Order o : DataStore.orders) {
                 if (!first) sb.append(",");
                 sb.append(toEnrichedJSON(o));
                 first = false;
+            }
+        } else if ("manager".equalsIgnoreCase(user.role)) {
+            for (Order o : DataStore.orders) {
+                if ((user.warehouseId > 0 && o.warehouseId == user.warehouseId)
+                    || warehouseCanFulfillOpenOrder(o, user.warehouseId)) {
+                    if (!first) sb.append(",");
+                    sb.append(toEnrichedJSON(o));
+                    first = false;
+                }
             }
         } else if ("worker".equalsIgnoreCase(user.role)) {
             Set<Integer> assignedOrderIds = new HashSet<>();
@@ -153,25 +179,51 @@ public class OrderHandler implements HttpHandler {
             return;
         }
 
-        if (prod.stockQty < quantity) {
-            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Not enough stock\"}");
-            return;
+        synchronized (DataStore.orders) {
+            java.util.List<Product> sameNameProducts = new java.util.ArrayList<>();
+            java.util.List<Product> eligibleProducts = new java.util.ArrayList<>();
+            java.util.Set<Integer> distinctWarehouses = new java.util.HashSet<>();
+
+            for (Product candidate : DataStore.products) {
+                if (candidate.name.trim().equalsIgnoreCase(prod.name.trim())) {
+                    sameNameProducts.add(candidate);
+                    distinctWarehouses.add(candidate.warehouseId);
+                    if (candidate.stockQty >= quantity) {
+                        eligibleProducts.add(candidate);
+                    }
+                }
+            }
+
+            if (eligibleProducts.isEmpty()) {
+                BaseHandler.sendResponse(ex, 400, "{\"error\":\"Not enough stock available in any warehouse\"}");
+                return;
+            }
+
+            int assignedWarehouseId = 0;
+            int orderProductId = prod.id;
+
+            // Single-warehouse product: claim immediately and deduct stock.
+            // Multi-warehouse product: keep warehouseId = 0 so all matching warehouses receive it and first manager to accept claims & deducts stock.
+            if (distinctWarehouses.size() <= 1) {
+                Product chosen = eligibleProducts.get(0);
+                chosen.stockQty -= quantity;
+                assignedWarehouseId = chosen.warehouseId;
+                orderProductId = chosen.id;
+                DataStore.saveProducts();
+            } else {
+                orderProductId = eligibleProducts.get(0).id;
+            }
+
+            String createdAt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+            Order order = new Order(DataStore.nextOrderId++, user.id, orderProductId, quantity, "PENDING",
+                deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone, assignedWarehouseId);
+
+            DataStore.orders.add(order);
+            DataStore.orderMap.put(order.id, order);
+            DataStore.saveOrders();
+
+            BaseHandler.sendResponse(ex, 201, toEnrichedJSON(order));
         }
-
-        // Deduct stock
-        prod.stockQty -= quantity;
-
-        String createdAt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
-        Order order = new Order(DataStore.nextOrderId++, user.id, productId, quantity, "PENDING",
-            deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone);
-
-        DataStore.orders.add(order);
-        DataStore.orderMap.put(order.id, order);
-
-        DataStore.saveOrders();
-        DataStore.saveProducts();
-
-        BaseHandler.sendResponse(ex, 201, toEnrichedJSON(order));
     }
 
     private void handleUpdateOrderStatus(HttpExchange ex, User user, String path) throws IOException {

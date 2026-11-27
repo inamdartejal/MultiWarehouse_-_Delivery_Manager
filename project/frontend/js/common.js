@@ -37,6 +37,73 @@
     return 'Genuine electronics hardware stocked and quality-verified at our regional warehouse hub.';
   }
 
+  // Collapse duplicate products (same name across multiple warehouses) into one customer card
+  function groupProductsByName(products, warehouseMap) {
+    const groups = new Map();
+
+    (products || []).forEach(function (p) {
+      const key = String(p.name || '').trim().toLowerCase();
+      if (!key) return;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          price: p.price,
+          imageUrl: p.imageUrl || '',
+          description: p.description || '',
+          warehouseStocks: {},
+          totalStock: 0
+        });
+      }
+      const g = groups.get(key);
+      if ((!g.imageUrl || !g.imageUrl.trim()) && p.imageUrl && p.imageUrl.trim()) {
+        g.imageUrl = p.imageUrl;
+      }
+      if ((!g.description || !g.description.trim()) && p.description && p.description.trim()) {
+        g.description = p.description;
+      }
+      const qty = Number(p.stockQty || 0);
+      if (qty > 0 && (!g._hasPositive || qty > g._bestQty)) {
+        g.id = p.id;
+        g._hasPositive = true;
+        g._bestQty = qty;
+      }
+      const whId = String(p.warehouseId);
+      g.warehouseStocks[whId] = (g.warehouseStocks[whId] || 0) + qty;
+      g.totalStock += qty;
+    });
+
+    const result = [];
+    groups.forEach(function (g) {
+      const whIds = Object.keys(g.warehouseStocks);
+      const maxPerWh = whIds.reduce(function (m, id) {
+        return Math.max(m, g.warehouseStocks[id]);
+      }, 0);
+      const whLabels = whIds.map(function (id) {
+        const w = warehouseMap && warehouseMap[id];
+        return w ? (w.name + ' (' + w.location + ')') : ('Warehouse ' + id);
+      });
+
+      result.push({
+        id: g.id,
+        name: g.name,
+        category: g.category,
+        price: g.price,
+        imageUrl: g.imageUrl,
+        description: g.description,
+        stockQty: g.totalStock,
+        maxSingleStock: maxPerWh,
+        warehouseCount: whIds.length,
+        warehouseLabel: whIds.length > 1
+          ? ('Available in ' + whIds.length + ' Warehouses')
+          : (whLabels[0] || 'Warehouse 1')
+      });
+    });
+
+    return result;
+  }
+
   function logoutUser(apiBase, token, redirectUrl) {
     fetch(apiBase + '/logout', { method: 'POST', headers: { Authorization: token } }).catch(function () {});
     localStorage.clear();
@@ -47,6 +114,7 @@
     escapeHtml: escapeHtml,
     buildFallbackProductSvg: buildFallbackProductSvg,
     getProductDescription: getProductDescription,
+    groupProductsByName: groupProductsByName,
     logoutUser: logoutUser
   };
 })(window);

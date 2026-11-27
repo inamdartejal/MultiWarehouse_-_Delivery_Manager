@@ -332,12 +332,20 @@
       await fetchUsers();
       const workerSelect = document.getElementById('taskWorkerId');
       workerSelect.innerHTML = '<option value="">-- Choose Worker --</option>';
-      allUsers.filter(u => u.role === 'worker').forEach(w => {
-        const opt = document.createElement('option');
-        opt.value = w.id;
-        opt.textContent = `${w.name} (ID ${w.id})`;
-        workerSelect.appendChild(opt);
-      });
+      const allWorkers = allUsers.filter(u => u.role === 'worker');
+      const workersToList = (role === 'manager')
+        ? allWorkers.filter(w => Number(w.warehouseId) === myWarehouseId)
+        : allWorkers;
+      if (workersToList.length === 0) {
+        workerSelect.innerHTML = '<option value="">No workers in your warehouse</option>';
+      } else {
+        workersToList.forEach(w => {
+          const opt = document.createElement('option');
+          opt.value = w.id;
+          opt.textContent = `${w.name} (ID ${w.id})`;
+          workerSelect.appendChild(opt);
+        });
+      }
 
       try {
         const res = await fetch(API + '/orders', { headers: { Authorization: token } });
@@ -352,7 +360,8 @@
           pendingOrders.forEach(o => {
             const opt = document.createElement('option');
             opt.value = o.id;
-            opt.textContent = `Order ${o.id} (${o.productName || 'Product ' + o.productId}, Qty: ${o.quantity}) [PENDING]`;
+            const tag = o.warehouseId === 0 ? '[OPEN - ACCEPT FIRST]' : '[PENDING]';
+            opt.textContent = `Order ${o.id} (${o.productName || 'Product ' + o.productId}, Qty: ${o.quantity}) ${tag}`;
             orderSelect.appendChild(opt);
           });
         }
@@ -417,9 +426,9 @@
 
       const tbody = document.getElementById('workersTable');
       tbody.innerHTML = '';
-      const workers = allUsers.filter(u => u.role === 'worker');
+      const workers = allUsers.filter(u => u.role === 'worker' && (role === 'admin' || Number(u.warehouseId) === myWarehouseId));
       if (workers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6">No workers registered.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6">No workers registered in this warehouse.</td></tr>';
         return;
       }
 

@@ -539,67 +539,30 @@ body {
   padding: 8px 12px;
 }
 
-/* Roles Grid */
-.roles-grid {
+/* Electronics Warehousing & Standards Grid */
+.electronics-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
-  margin-bottom: 22px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
-.role-card {
+.elec-card {
   background: #ffffff;
   border: 1px solid #ccc;
-  display: flex;
-  flex-direction: column;
+  border-top: 3px solid #2c3e50;
+  padding: 18px;
 }
 
-.role-card-header {
-  background: #2c3e50;
-  color: #ffffff;
-  padding: 10px 12px;
-  border-bottom: 3px solid #34495e;
+.elec-card h3 {
+  font-size: 16px;
+  color: #2c3e50;
+  margin-bottom: 8px;
 }
 
-.role-admin { border-bottom-color: #c0392b; }
-.role-manager { border-bottom-color: #2980b9; }
-.role-worker { border-bottom-color: #e67e22; }
-.role-customer { border-bottom-color: #27ae60; }
-.role-delivery { border-bottom-color: #16a085; }
-
-.role-card-header h3 {
-  font-size: 14px;
-  margin-bottom: 2px;
-}
-
-.role-tag {
-  font-size: 11px;
-  color: #ecf0f1;
-}
-
-.role-card ul {
-  list-style: none;
-  padding: 10px 12px;
-  font-size: 12px;
-  color: #333;
-}
-
-.role-card li {
-  padding: 5px 0 5px 14px;
-  position: relative;
-  border-bottom: 1px solid #e6e6e6;
-}
-
-.role-card li:last-child {
-  border-bottom: none;
-}
-
-.role-card li::before {
-  content: "\2713";
-  position: absolute;
-  left: 0;
-  color: #27ae60;
-  font-weight: bold;
+.elec-card p {
+  font-size: 13px;
+  color: #555;
 }
 
 /* Centralized Login Callout Strip */
@@ -678,8 +641,8 @@ body {
 
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
-  .roles-grid {
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  .electronics-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .product-cards-grid {
@@ -720,7 +683,8 @@ body {
     display: flex;
   }
 
-  .product-cards-grid {
+  .product-cards-grid,
+  .electronics-grid {
     grid-template-columns: 1fr;
   }
 

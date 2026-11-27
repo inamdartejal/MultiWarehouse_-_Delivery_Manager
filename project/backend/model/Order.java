@@ -1,20 +1,20 @@
 package model;
 
 public class Order {
-    public int id, customerId, productId, quantity;
+    public int id, customerId, productId, quantity, warehouseId;
     public String status, deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone;
 
     public Order(int id, int customerId, int productId, int quantity, String status, String deliveryAddress, String createdAt) {
-        this(id, customerId, productId, quantity, status, deliveryAddress, createdAt, "", "Cash on Delivery", "");
-    }
-
-    public Order(int id, int customerId, int productId, int quantity, String status,
-                 String deliveryAddress, String createdAt, String nearAddress, String paymentMode) {
-        this(id, customerId, productId, quantity, status, deliveryAddress, createdAt, nearAddress, paymentMode, "");
+        this(id, customerId, productId, quantity, status, deliveryAddress, createdAt, "", "Cash on Delivery", "", 0);
     }
 
     public Order(int id, int customerId, int productId, int quantity, String status,
                  String deliveryAddress, String createdAt, String nearAddress, String paymentMode, String contactPhone) {
+        this(id, customerId, productId, quantity, status, deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone, 0);
+    }
+
+    public Order(int id, int customerId, int productId, int quantity, String status,
+                 String deliveryAddress, String createdAt, String nearAddress, String paymentMode, String contactPhone, int warehouseId) {
         this.id = id;
         this.customerId = customerId;
         this.productId = productId;
@@ -25,18 +25,20 @@ public class Order {
         this.nearAddress = (nearAddress != null) ? nearAddress : "";
         this.paymentMode = (paymentMode != null && !paymentMode.trim().isEmpty()) ? paymentMode.trim() : "Cash on Delivery";
         this.contactPhone = (contactPhone != null) ? contactPhone.trim() : "";
+        this.warehouseId = warehouseId;
     }
 
     public String toCSV() {
         return id + "," + customerId + "," + productId + "," + quantity + "," + status
             + "," + escapeCSV(deliveryAddress) + "," + escapeCSV(createdAt)
             + "," + escapeCSV(nearAddress) + "," + escapeCSV(paymentMode)
-            + "," + escapeCSV(contactPhone);
+            + "," + escapeCSV(contactPhone) + "," + warehouseId;
     }
 
     public String toJSON() {
         return "{\"id\":" + id + ",\"customerId\":" + customerId + ",\"productId\":" + productId
-            + ",\"quantity\":" + quantity + ",\"status\":\"" + escape(status)
+            + ",\"quantity\":" + quantity + ",\"warehouseId\":" + warehouseId
+            + ",\"status\":\"" + escape(status)
             + "\",\"deliveryAddress\":\"" + escape(deliveryAddress)
             + "\",\"createdAt\":\"" + escape(createdAt)
             + "\",\"nearAddress\":\"" + escape(nearAddress)
@@ -73,6 +75,7 @@ public class Order {
             String nearAddress = "";
             String paymentMode = "Cash on Delivery";
             String contactPhone = "";
+            int warehouseId = -1; // -1 sentinel marks legacy rows without explicit warehouseId column
 
             if (p.length >= 9) {
                 nearAddress = unescapeCSV(p[7].trim());
@@ -81,6 +84,9 @@ public class Order {
                 if (p.length >= 10) {
                     contactPhone = unescapeCSV(p[9].trim());
                 }
+                if (p.length >= 11 && !p[10].trim().isEmpty()) {
+                    try { warehouseId = Integer.parseInt(p[10].trim()); } catch (Exception ignored) {}
+                }
             } else if (!createdAt.matches("\\d{4}-\\d{2}-\\d{2}.*")) {
                 if (!createdAt.isEmpty()) {
                     deliveryAddress = deliveryAddress + ", " + createdAt;
@@ -88,7 +94,7 @@ public class Order {
                 createdAt = "";
             }
 
-            return new Order(id, customerId, productId, quantity, status, deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone);
+            return new Order(id, customerId, productId, quantity, status, deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone, warehouseId);
         } catch (Exception e) {
             return null;
         }
