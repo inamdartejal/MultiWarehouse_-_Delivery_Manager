@@ -53,29 +53,46 @@ public class BaseHandler {
             return "";
         String search = "\"" + key + "\"";
         int idx = json.indexOf(search);
-        if (idx == -1)
-            return "";
-        int colon = json.indexOf(":", idx);
-        if (colon == -1)
-            return "";
-        String rest = json.substring(colon + 1).trim();
-        if (rest.startsWith("\"")) {
-            int start = 1;
-            int end = rest.indexOf("\"", start);
-            if (end == -1)
-                return "";
-            return rest.substring(start, end);
-        } else {
-            // number or boolean
-            int end = rest.length();
-            int commaIdx = rest.indexOf(",");
-            int braceIdx = rest.indexOf("}");
-            if (commaIdx != -1 && commaIdx < end)
-                end = commaIdx;
-            if (braceIdx != -1 && braceIdx < end)
-                end = braceIdx;
-            return rest.substring(0, end).trim();
+        while (idx != -1) {
+            int afterKey = idx + search.length();
+            while (afterKey < json.length() && Character.isWhitespace(json.charAt(afterKey))) {
+                afterKey++;
+            }
+            if (afterKey < json.length() && json.charAt(afterKey) == ':') {
+                String rest = json.substring(afterKey + 1).trim();
+                if (rest.startsWith("\"")) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 1; i < rest.length(); i++) {
+                        char c = rest.charAt(i);
+                        if (c == '\\' && i + 1 < rest.length()) {
+                            char next = rest.charAt(i + 1);
+                            if (next == 'n') sb.append('\n');
+                            else if (next == 'r') sb.append('\r');
+                            else if (next == 't') sb.append('\t');
+                            else sb.append(next);
+                            i++;
+                        } else if (c == '"') {
+                            return sb.toString();
+                        } else {
+                            sb.append(c);
+                        }
+                    }
+                    return "";
+                } else {
+                    int end = rest.length();
+                    int commaIdx = rest.indexOf(",");
+                    int braceIdx = rest.indexOf("}");
+                    if (commaIdx != -1 && commaIdx < end)
+                        end = commaIdx;
+                    if (braceIdx != -1 && braceIdx < end)
+                        end = braceIdx;
+                    String val = rest.substring(0, end).trim();
+                    return "null".equals(val) ? "" : val;
+                }
+            }
+            idx = json.indexOf(search, idx + search.length());
         }
+        return "";
     }
 
     public static int extractInt(String json, String key, int def) {

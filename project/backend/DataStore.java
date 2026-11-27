@@ -13,6 +13,7 @@ public class DataStore {
     public static ArrayList<Order>     orders     = new ArrayList<>();
     public static ArrayList<Task>      tasks      = new ArrayList<>();
     public static ArrayList<Delivery>  deliveries = new ArrayList<>();
+    public static ArrayList<DeliveryProfile> deliveryProfiles = new ArrayList<>();
 
     // HashMaps for O(1) fast lookup
     public static HashMap<Integer, User>      userMap      = new HashMap<>();
@@ -21,6 +22,7 @@ public class DataStore {
     public static HashMap<Integer, Order>     orderMap     = new HashMap<>();
     public static HashMap<Integer, Task>      taskMap      = new HashMap<>();
     public static HashMap<Integer, Delivery>  deliveryMap  = new HashMap<>();
+    public static HashMap<Integer, DeliveryProfile> deliveryProfileMap = new HashMap<>();
 
     // FIFO Task Queue
     public static Queue<Integer> pendingTaskQueue = new LinkedList<>();
@@ -95,7 +97,7 @@ public class DataStore {
         File ordFile = new File(DATA_DIR, "orders.txt");
         if (!ordFile.exists()) {
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(ordFile))) {
-                bw.write("id,customerId,productId,quantity,status,deliveryAddress,createdAt\n");
+                bw.write("id,customerId,productId,quantity,status,deliveryAddress,createdAt,nearAddress,paymentMode\n");
             } catch (Exception ignored) {}
         }
 
@@ -109,7 +111,15 @@ public class DataStore {
         File delFile = new File(DATA_DIR, "deliveries.txt");
         if (!delFile.exists()) {
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(delFile))) {
-                bw.write("id,orderId,partnerId,status\n");
+                bw.write("id,orderId,partnerId,status,assignedAt,deliveredAt\n");
+            } catch (Exception ignored) {}
+        }
+
+        File profFile = new File(DATA_DIR, "delivery_profiles.txt");
+        if (!profFile.exists()) {
+            try (BufferedWriter bw = new BufferedWriter(new FileWriter(profFile))) {
+                bw.write("userId,name,email,contact,address,photo,vehicleType,vehicleNumber,joiningDate\n" +
+                         "5,Mohan Rao,mohan@delivery.com,+91 9876543210,12 Delivery Hub Road__COMMA__ Mumbai,,Bike,MH-01-DL-4052,2025-01-15\n");
             } catch (Exception ignored) {}
         }
     }
@@ -122,6 +132,7 @@ public class DataStore {
         loadOrders();
         loadTasks();
         loadDeliveries();
+        loadDeliveryProfiles();
     }
 
     public static void loadUsers() {
@@ -182,13 +193,12 @@ public class DataStore {
             String line; br.readLine();
             while ((line = br.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;
-                String[] p = line.split(",", -1);
-                Order o = new Order(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()),
-                    Integer.parseInt(p[2].trim()), Integer.parseInt(p[3].trim()),
-                    p[4].trim(), p[5].trim(), p[6].trim());
-                orders.add(o);
-                orderMap.put(o.id, o);
-                if (o.id >= nextOrderId) nextOrderId = o.id + 1;
+                Order o = Order.fromCSV(line);
+                if (o != null) {
+                    orders.add(o);
+                    orderMap.put(o.id, o);
+                    if (o.id >= nextOrderId) nextOrderId = o.id + 1;
+                }
             }
         } catch (Exception ignored) {}
     }
@@ -218,14 +228,42 @@ public class DataStore {
             String line; br.readLine();
             while ((line = br.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;
-                String[] p = line.split(",", -1);
-                Delivery d = new Delivery(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()),
-                    Integer.parseInt(p[2].trim()), p[3].trim());
-                deliveries.add(d);
-                deliveryMap.put(d.id, d);
-                if (d.id >= nextDeliveryId) nextDeliveryId = d.id + 1;
+                Delivery d = Delivery.fromCSV(line);
+                if (d != null) {
+                    deliveries.add(d);
+                    deliveryMap.put(d.id, d);
+                    if (d.id >= nextDeliveryId) nextDeliveryId = d.id + 1;
+                }
             }
         } catch (Exception ignored) {}
+    }
+
+    public static void loadDeliveryProfiles() {
+        deliveryProfiles.clear(); deliveryProfileMap.clear();
+        File f = getFile("delivery_profiles.txt");
+        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+            String line; br.readLine();
+            while ((line = br.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
+                DeliveryProfile dp = DeliveryProfile.fromCSV(line);
+                if (dp != null) {
+                    deliveryProfiles.add(dp);
+                    deliveryProfileMap.put(dp.userId, dp);
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static DeliveryProfile getOrCreateDeliveryProfile(User u) {
+        DeliveryProfile dp = deliveryProfileMap.get(u.id);
+        if (dp == null) {
+            String today = new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date());
+            dp = new DeliveryProfile(u.id, u.name, u.email, "", "", "", "Bike", "", today);
+            deliveryProfiles.add(dp);
+            deliveryProfileMap.put(u.id, dp);
+            saveDeliveryProfiles();
+        }
+        return dp;
     }
 
     public static void saveUsers() {
@@ -259,7 +297,7 @@ public class DataStore {
         File f = getFile("orders.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,customerId,productId,quantity,status,deliveryAddress,createdAt\n");
+            bw.write("id,customerId,productId,quantity,status,deliveryAddress,createdAt,nearAddress,paymentMode\n");
             for (Order o : orders) { bw.write(o.toCSV()); bw.newLine(); }
         } catch (Exception ignored) {}
     }
@@ -277,8 +315,17 @@ public class DataStore {
         File f = getFile("deliveries.txt");
         f.getParentFile().mkdirs();
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.write("id,orderId,partnerId,status\n");
+            bw.write("id,orderId,partnerId,status,assignedAt,deliveredAt\n");
             for (Delivery d : deliveries) { bw.write(d.toCSV()); bw.newLine(); }
+        } catch (Exception ignored) {}
+    }
+
+    public static void saveDeliveryProfiles() {
+        File f = getFile("delivery_profiles.txt");
+        f.getParentFile().mkdirs();
+        try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
+            bw.write("userId,name,email,contact,address,photo,vehicleType,vehicleNumber,joiningDate\n");
+            for (DeliveryProfile dp : deliveryProfiles) { bw.write(dp.toCSV()); bw.newLine(); }
         } catch (Exception ignored) {}
     }
 

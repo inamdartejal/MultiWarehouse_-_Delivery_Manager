@@ -6,6 +6,8 @@ import model.Delivery;
 import model.Order;
 import model.User;
 import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 public class DeliveryHandler implements HttpHandler {
 
@@ -78,13 +80,14 @@ public class DeliveryHandler implements HttpHandler {
             return;
         }
 
-        Delivery d = new Delivery(DataStore.nextDeliveryId++, orderId, partnerId, "ASSIGNED");
+        String assignedAt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+        Delivery d = new Delivery(DataStore.nextDeliveryId++, orderId, partnerId, "REQUESTED", assignedAt, "");
         DataStore.deliveries.add(d);
         DataStore.deliveryMap.put(d.id, d);
 
         Order o = DataStore.orderMap.get(orderId);
         if (o != null) {
-            o.status = "OUT_FOR_DELIVERY";
+            o.status = "DELIVERY_REQUESTED";
             DataStore.saveOrders();
         }
 
@@ -107,24 +110,37 @@ public class DeliveryHandler implements HttpHandler {
 
         String body = BaseHandler.readBody(ex);
         String newStatus = BaseHandler.extract(body, "status").trim().toUpperCase();
-        if (newStatus.isEmpty()) {
-            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Status is required\"}");
+        String paymentMode = BaseHandler.extract(body, "paymentMode").trim();
+
+        if (newStatus.isEmpty() && paymentMode.isEmpty()) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Status or paymentMode is required\"}");
             return;
         }
 
-        d.status = newStatus;
-
         Order ord = DataStore.orderMap.get(d.orderId);
-        if (ord != null) {
-            if ("DELIVERED".equalsIgnoreCase(newStatus)) {
-                ord.status = "DELIVERED";
-            } else {
-                ord.status = "OUT_FOR_DELIVERY";
-            }
+
+        if (!paymentMode.isEmpty() && ord != null) {
+            ord.paymentMode = paymentMode;
             DataStore.saveOrders();
         }
 
-        DataStore.saveDeliveries();
+        if (!newStatus.isEmpty()) {
+            d.status = newStatus;
+            if (ord != null) {
+                if ("DELIVERED".equalsIgnoreCase(newStatus)) {
+                    d.deliveredAt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+                    ord.status = "DELIVERED";
+                } else if ("REJECTED".equalsIgnoreCase(newStatus)) {
+                    ord.status = "DISPATCHED";
+                } else {
+                    // ACCEPTED, ASSIGNED, IN_TRANSIT
+                    ord.status = "OUT_FOR_DELIVERY";
+                }
+                DataStore.saveOrders();
+            }
+            DataStore.saveDeliveries();
+        }
+
         BaseHandler.sendResponse(ex, 200, d.toJSON());
     }
 }

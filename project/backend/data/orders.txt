@@ -1,7 +1,7 @@
 id,customerId,productId,quantity,status,deliveryAddress,createdAt
-1,4,1,2,DISPATCHED,Flat 201,Lotus Heights
+1,4,1,2,DELIVERED,Flat 201,Lotus Heights
 2,4,2,1,PACKED,Plot 14,MIDC Industrial Area
-3,4,5,1,DISPATCHED,Block C-4,Okhla Phase III
+3,4,5,1,OUT_FOR_DELIVERY,Block C-4,Okhla Phase III
 4,4,1,1,OUT_FOR_DELIVERY,asd,2026-10-05 23:49:44
 5,4,1,2,ASSIGNED,404 Marine Drive,Mumbai
 6,4,6,2,OUT_FOR_DELIVERY,77 Linking Road,Mumbai

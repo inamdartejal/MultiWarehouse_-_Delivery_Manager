@@ -471,7 +471,7 @@
         });
         const data = await res.json();
         if (res.ok) {
-          document.getElementById('deliveryMsg').innerHTML = `<div class="msg">Delivery #${data.id} assigned successfully!</div>`;
+          document.getElementById('deliveryMsg').innerHTML = `<div class="msg">Delivery request #${data.id} sent to partner (awaiting acceptance)!</div>`;
           loadDeliveryTab();
         } else {
           document.getElementById('deliveryMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to assign delivery') + '</div>';

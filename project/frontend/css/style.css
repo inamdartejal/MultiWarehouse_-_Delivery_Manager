@@ -53,5 +53,81 @@ button.logout-btn { background: #e74c3c; }
 .status-DONE { color: #27ae60; font-weight: bold; }
 .status-REJECTED { color: #c0392b; font-weight: bold; }
 .status-IN_TRANSIT { color: #2980b9; font-weight: bold; }
+.status-REQUESTED { color: #d35400; font-weight: bold; }
+.status-ACCEPTED { color: #2980b9; font-weight: bold; }
+.status-DELIVERY_REQUESTED { color: #d35400; font-weight: bold; }
+.status-OUT_FOR_DELIVERY { color: #2980b9; font-weight: bold; }
 
 .low-stock { color: #c0392b; font-weight: bold; }
+
+.map-link {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 3px 8px;
+    background: #2980b9;
+    color: white;
+    text-decoration: none;
+    font-size: 12px;
+}
+.map-link:hover { background: #1f6391; }
+
+.history-date-group {
+    margin-bottom: 20px;
+}
+.history-date-header {
+    background: #34495e;
+    color: white;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: bold;
+}
+.clickable-row { cursor: pointer; }
+.clickable-row:hover { background: #eaf2f8 !important; }
+
+.detail-card {
+    background: white;
+    border: 1px solid #2c3e50;
+    padding: 16px;
+    margin-bottom: 24px;
+}
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px 16px;
+    margin-top: 10px;
+    font-size: 14px;
+}
+
+.profile-card {
+    background: white;
+    border: 1px solid #ccc;
+    padding: 20px;
+    margin-bottom: 24px;
+}
+.profile-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #eee;
+    flex-wrap: wrap;
+}
+.profile-avatar {
+    width: 110px;
+    height: 110px;
+    object-fit: cover;
+    border: 2px solid #2c3e50;
+    background: #ecf0f1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    color: #2c3e50;
+    font-weight: bold;
+}
+.profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0 16px;
+}

@@ -11,21 +11,104 @@
     <span>Welcome, <strong id="userName"></strong> &nbsp;|&nbsp; <button class="logout-btn" onclick="logout()">Logout</button></span>
   </header>
   <div class="container">
-    <h2>My Assigned Deliveries</h2>
-    <div id="delivMsg"></div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('orders', this)">Orders</button>
+      <button class="tab-btn" onclick="showTab('history', this)">History</button>
+      <button class="tab-btn" onclick="showTab('profile', this)">Profile</button>
+    </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Delivery ID</th>
-          <th>Order ID</th>
-          <th>Delivery Address</th>
-          <th>Status</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody id="deliveryTable"></tbody>
-    </table>
+    <!-- TAB 1: ORDERS (Pending Requests & Active Deliveries) -->
+    <div id="tab-orders" class="tab-content active">
+      <h2>Active Orders &amp; Delivery Requests</h2>
+      <div id="delivMsg"></div>
+      <div id="ordersSummary" style="margin-bottom:12px; font-size:14px; color:#333;"></div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Delivery / Order</th>
+            <th>Customer Name</th>
+            <th>Address &amp; Near Address</th>
+            <th>Deliverables (Cost &times; Qty)</th>
+            <th>Total Amount</th>
+            <th>Mode of Payment</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="deliveryTable"></tbody>
+      </table>
+    </div>
+
+    <!-- TAB 2: HISTORY (Delivered Orders Grouped by Date) -->
+    <div id="tab-history" class="tab-content">
+      <h2>Delivery History</h2>
+      <p style="font-size:13px; color:#555; margin-bottom:14px;">Click any delivered order below to view its complete details.</p>
+      <div id="historyDetailsContainer"></div>
+      <div id="historyListContainer"></div>
+    </div>
+
+    <!-- TAB 3: PROFILE (Partner Details, Vehicle, Photo, Joining Date) -->
+    <div id="tab-profile" class="tab-content">
+      <h2>Delivery Partner Profile</h2>
+      <div id="profileMsg"></div>
+
+      <form id="profileForm" class="profile-card">
+        <div class="profile-header">
+          <div id="photoPreviewWrap">
+            <div class="profile-avatar" id="photoFallback">DP</div>
+            <img id="photoPreview" class="profile-avatar" style="display:none;" alt="Partner Photo">
+          </div>
+          <div>
+            <p style="font-size:14px; margin-bottom:6px;"><strong>Partner ID:</strong> #<span id="profUserId"></span></p>
+            <p style="font-size:14px; margin-bottom:10px;"><strong>Date of Joining:</strong> <span id="profJoinDisplay">-</span></p>
+            <label for="profPhotoFile">Upload Photo (Image File)</label>
+            <input type="file" id="profPhotoFile" accept="image/*" style="margin-bottom:8px;">
+            <label for="profPhotoUrl">Or Photo URL</label>
+            <input type="text" id="profPhotoUrl" placeholder="Paste image URL or upload a file above" style="margin-bottom:0;">
+          </div>
+        </div>
+
+        <div class="profile-grid">
+          <div>
+            <label>Full Name</label>
+            <input type="text" id="profName" required>
+          </div>
+          <div>
+            <label>Email</label>
+            <input type="email" id="profEmail" required>
+          </div>
+          <div>
+            <label>Contact Info (Phone)</label>
+            <input type="text" id="profContact" placeholder="+91 9876543210">
+          </div>
+          <div>
+            <label>Date of Joining</label>
+            <input type="date" id="profJoiningDate">
+          </div>
+          <div>
+            <label>Type of Vehicle</label>
+            <select id="profVehicleType">
+              <option value="Bike">Bike</option>
+              <option value="Scooter">Scooter</option>
+              <option value="Bicycle">Bicycle</option>
+              <option value="Auto / Tempo">Auto / Tempo</option>
+              <option value="Van">Van</option>
+              <option value="Mini Truck">Mini Truck</option>
+            </select>
+          </div>
+          <div>
+            <label>Vehicle Number</label>
+            <input type="text" id="profVehicleNumber" placeholder="e.g. MH-01-AB-1234">
+          </div>
+        </div>
+
+        <label>Address</label>
+        <input type="text" id="profAddress" placeholder="Enter your residential / hub address">
+
+        <button type="submit" class="green">Save Profile</button>
+      </form>
+    </div>
   </div>
 
   <script>
@@ -37,52 +120,294 @@
     }
     document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Delivery Partner';
 
+    const PAYMENT_OPTIONS = ['Cash on Delivery', 'UPI', 'Card', 'Net Banking'];
+
+    let allDeliveries = [];
+    let ordersMap = {};
+    let productsMap = {};
+    let currentPhotoData = '';
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showTab(name, btn) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+      if (name === 'orders') loadDeliveries();
+      if (name === 'history') loadDeliveries(true);
+      if (name === 'profile') loadProfile();
+    }
+
     function logout() {
       fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
       localStorage.clear();
       window.location.href = 'login.html';
     }
 
-    async function loadDeliveries() {
+    function buildMapsUrl(address, nearAddress) {
+      const parts = [];
+      if (address) parts.push(address);
+      if (nearAddress) parts.push(nearAddress);
+      return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(parts.join(', '));
+    }
+
+    function getOrderDisplay(d) {
+      const order = ordersMap[d.orderId] || {};
+      const product = productsMap[order.productId] || {};
+      const customerName = order.customerName || ('Customer #' + (order.customerId || '-'));
+      const productName = order.productName || product.name || ('Product #' + (order.productId || '-'));
+      const unitPrice = (order.unitPrice !== undefined && order.unitPrice > 0) ? Number(order.unitPrice) : Number(product.price || 0);
+      const quantity = Number(order.quantity || 1);
+      const totalAmount = (order.totalAmount !== undefined && order.totalAmount > 0) ? Number(order.totalAmount) : (unitPrice * quantity);
+      const address = order.deliveryAddress || ('Order #' + d.orderId);
+      const nearAddress = order.nearAddress || '';
+      const paymentMode = order.paymentMode || 'Cash on Delivery';
+      const createdAt = order.createdAt || '';
+      const deliveredAt = d.deliveredAt || '';
+      return {
+        order,
+        customerName,
+        productName,
+        unitPrice,
+        quantity,
+        totalAmount,
+        address,
+        nearAddress,
+        paymentMode,
+        createdAt,
+        deliveredAt
+      };
+    }
+
+    async function loadDeliveries(renderHistoryOnly = false) {
       try {
-        let ordersMap = {};
-        try {
-          const ordRes = await fetch(API + '/orders', { headers: { Authorization: token } });
-          const orders = await ordRes.json();
-          orders.forEach(o => { ordersMap[o.id] = o; });
-        } catch (e) {}
+        const [prodRes, ordRes, delRes] = await Promise.all([
+          fetch(API + '/products', { headers: { Authorization: token } }),
+          fetch(API + '/orders', { headers: { Authorization: token } }),
+          fetch(API + '/deliveries', { headers: { Authorization: token } })
+        ]);
 
-        const res = await fetch(API + '/deliveries', { headers: { Authorization: token } });
-        const deliveries = await res.json();
-        const tbody = document.getElementById('deliveryTable');
-        tbody.innerHTML = '';
-
-        if (!deliveries || deliveries.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5">No deliveries currently assigned to you.</td></tr>';
-          return;
+        const products = await prodRes.json();
+        productsMap = {};
+        if (Array.isArray(products)) {
+          products.forEach(p => { productsMap[p.id] = p; });
         }
 
-        deliveries.forEach(d => {
+        const orders = await ordRes.json();
+        ordersMap = {};
+        if (Array.isArray(orders)) {
+          orders.forEach(o => { ordersMap[o.id] = o; });
+        }
+
+        const deliveries = await delRes.json();
+        allDeliveries = Array.isArray(deliveries) ? deliveries : [];
+
+        renderOrdersTab();
+        renderHistoryTab();
+      } catch (err) {
+        if (!renderHistoryOnly) {
+          document.getElementById('delivMsg').innerHTML = '<div class="err">Failed to load deliveries.</div>';
+        }
+      }
+    }
+
+    function renderOrdersTab() {
+      const tbody = document.getElementById('deliveryTable');
+      tbody.innerHTML = '';
+
+      // Show only non-delivered and non-rejected deliveries, latest first
+      const activeDeliveries = allDeliveries
+        .filter(d => d.status !== 'DELIVERED' && d.status !== 'REJECTED')
+        .slice()
+        .sort((a, b) => b.id - a.id);
+
+      const reqCount = activeDeliveries.filter(d => d.status === 'REQUESTED').length;
+      const activeCount = activeDeliveries.length - reqCount;
+      document.getElementById('ordersSummary').innerHTML =
+        `<strong>Pending Requests:</strong> ${reqCount} &nbsp;|&nbsp; <strong>Active Deliveries:</strong> ${activeCount}`;
+
+      if (activeDeliveries.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8">No active orders or pending delivery requests right now.</td></tr>';
+        return;
+      }
+
+      activeDeliveries.forEach(d => {
+        const info = getOrderDisplay(d);
+        const tr = document.createElement('tr');
+        const mapUrl = buildMapsUrl(info.address, info.nearAddress);
+
+        const paymentSelectOptions = PAYMENT_OPTIONS.map(opt =>
+          `<option value="${escapeHtml(opt)}" ${info.paymentMode === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`
+        ).join('');
+
+        let actionHtml = '';
+        if (d.status === 'REQUESTED') {
+          actionHtml = `
+            <button class="small green" onclick="updateDeliveryStatus(${d.id}, 'ACCEPTED')">Accept</button>
+            <button class="small red" onclick="updateDeliveryStatus(${d.id}, 'REJECTED')">Decline</button>
+          `;
+        } else if (d.status === 'ACCEPTED' || d.status === 'ASSIGNED') {
+          actionHtml = `<button class="small" onclick="updateDeliveryStatus(${d.id}, 'IN_TRANSIT')">Mark In Transit</button>`;
+        } else if (d.status === 'IN_TRANSIT') {
+          actionHtml = `<button class="small green" onclick="updateDeliveryStatus(${d.id}, 'DELIVERED')">Mark Delivered</button>`;
+        }
+
+        const nearLine = info.nearAddress
+          ? `<div style="font-size:12px; color:#555; margin-top:2px;">Near: ${escapeHtml(info.nearAddress)}</div>`
+          : `<div style="font-size:12px; color:#888; margin-top:2px;">Near: -</div>`;
+
+        tr.innerHTML = `
+          <td><strong>Del #${d.id}</strong><br><span style="font-size:12px; color:#555;">Order #${d.orderId}</span></td>
+          <td>${escapeHtml(info.customerName)}</td>
+          <td>
+            <div>${escapeHtml(info.address)}</div>
+            ${nearLine}
+            <a class="map-link" href="${mapUrl}" target="_blank" rel="noopener noreferrer">Open Google Maps</a>
+          </td>
+          <td>
+            <strong>${escapeHtml(info.productName)}</strong><br>
+            <span style="font-size:12px; color:#555;">&#8377;${info.unitPrice.toFixed(2)} &times; ${info.quantity}</span>
+          </td>
+          <td><strong>&#8377;${info.totalAmount.toFixed(2)}</strong></td>
+          <td>
+            <select style="margin-bottom:0; padding:4px; font-size:12px;" onchange="updatePaymentMode(${d.id}, this.value)">
+              ${paymentSelectOptions}
+            </select>
+          </td>
+          <td class="status-${escapeHtml(d.status)}">${escapeHtml(d.status)}</td>
+          <td>${actionHtml}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function extractDateKey(d, info) {
+      const raw = info.deliveredAt || info.createdAt || d.assignedAt || '';
+      const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+      return match ? match[1] : 'Previous Deliveries';
+    }
+
+    function renderHistoryTab() {
+      const listContainer = document.getElementById('historyListContainer');
+      listContainer.innerHTML = '';
+
+      const deliveredList = allDeliveries
+        .filter(d => d.status === 'DELIVERED')
+        .slice()
+        .sort((a, b) => b.id - a.id);
+
+      if (deliveredList.length === 0) {
+        listContainer.innerHTML = '<div class="msg" style="background:#fff; border-color:#ccc; color:#555;">No delivered orders in your history yet.</div>';
+        return;
+      }
+
+      // Group delivered orders by date
+      const groups = {};
+      deliveredList.forEach(d => {
+        const info = getOrderDisplay(d);
+        const dateKey = extractDateKey(d, info);
+        if (!groups[dateKey]) groups[dateKey] = [];
+        groups[dateKey].push({ d, info });
+      });
+
+      const sortedDates = Object.keys(groups).sort((a, b) => {
+        if (a === 'Previous Deliveries') return 1;
+        if (b === 'Previous Deliveries') return -1;
+        return b.localeCompare(a);
+      });
+
+      sortedDates.forEach(dateKey => {
+        const groupDiv = document.createElement('div');
+        groupDiv.className = 'history-date-group';
+
+        const header = document.createElement('div');
+        header.className = 'history-date-header';
+        header.textContent = `Date: ${dateKey} (${groups[dateKey].length} delivered)`;
+        groupDiv.appendChild(header);
+
+        const table = document.createElement('table');
+        table.style.marginBottom = '0';
+        table.innerHTML = `
+          <thead>
+            <tr>
+              <th>Delivery ID</th>
+              <th>Order ID</th>
+              <th>Customer Name</th>
+              <th>Deliverable</th>
+              <th>Qty</th>
+              <th>Total Amount</th>
+              <th>Payment Mode</th>
+              <th>Delivered At</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        `;
+
+        const tbody = table.querySelector('tbody');
+        groups[dateKey].forEach(({ d, info }) => {
           const tr = document.createElement('tr');
-          const order = ordersMap[d.orderId];
-          const address = order ? order.deliveryAddress : 'Order #' + d.orderId;
-
-          let actionBtn = '';
-          if (d.status === 'ASSIGNED') {
-            actionBtn = `<button class="small" onclick="updateDeliveryStatus(${d.id}, 'IN_TRANSIT')">Mark In Transit</button>`;
-          } else if (d.status === 'IN_TRANSIT') {
-            actionBtn = `<button class="small green" onclick="updateDeliveryStatus(${d.id}, 'DELIVERED')">Mark Delivered</button>`;
-          } else {
-            actionBtn = `<em>Delivered</em>`;
-          }
-
-          tr.innerHTML = `<td>${d.id}</td><td>${d.orderId}</td><td>${address}</td>
-            <td class="status-${d.status}">${d.status}</td><td>${actionBtn}</td>`;
+          tr.className = 'clickable-row';
+          tr.title = 'Click to view full order details';
+          tr.onclick = () => showHistoryDetails(d.id);
+          const timeDisplay = info.deliveredAt || info.createdAt || 'Recorded';
+          tr.innerHTML = `
+            <td>#${d.id}</td>
+            <td>Order #${d.orderId}</td>
+            <td>${escapeHtml(info.customerName)}</td>
+            <td>${escapeHtml(info.productName)}</td>
+            <td>${info.quantity}</td>
+            <td><strong>&#8377;${info.totalAmount.toFixed(2)}</strong></td>
+            <td>${escapeHtml(info.paymentMode)}</td>
+            <td>${escapeHtml(timeDisplay)}</td>
+          `;
           tbody.appendChild(tr);
         });
-      } catch (err) {
-        document.getElementById('delivMsg').innerHTML = '<div class="err">Failed to load deliveries.</div>';
-      }
+
+        groupDiv.appendChild(table);
+        listContainer.appendChild(groupDiv);
+      });
+    }
+
+    function showHistoryDetails(deliveryId) {
+      const d = allDeliveries.find(item => item.id === deliveryId);
+      if (!d) return;
+      const info = getOrderDisplay(d);
+      const mapUrl = buildMapsUrl(info.address, info.nearAddress);
+      const container = document.getElementById('historyDetailsContainer');
+
+      container.innerHTML = `
+        <div class="detail-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding-bottom:8px;">
+            <h3 style="margin:0;">Order Details &mdash; Order #${d.orderId} (Delivery #${d.id})</h3>
+            <button class="small red" onclick="document.getElementById('historyDetailsContainer').innerHTML=''">Close</button>
+          </div>
+          <div class="detail-grid">
+            <div><strong>Customer Name:</strong><br>${escapeHtml(info.customerName)}</div>
+            <div><strong>Status:</strong><br><span class="status-${escapeHtml(d.status)}">${escapeHtml(d.status)}</span></div>
+            <div><strong>Delivered At:</strong><br>${escapeHtml(info.deliveredAt || info.createdAt || '-')}</div>
+            <div><strong>Order Placed At:</strong><br>${escapeHtml(info.createdAt || '-')}</div>
+            <div><strong>Deliverable:</strong><br>${escapeHtml(info.productName)}</div>
+            <div><strong>Unit Cost &times; Qty:</strong><br>&#8377;${info.unitPrice.toFixed(2)} &times; ${info.quantity}</div>
+            <div><strong>Total Amount:</strong><br><strong>&#8377;${info.totalAmount.toFixed(2)}</strong></div>
+            <div><strong>Mode of Payment:</strong><br>${escapeHtml(info.paymentMode)}</div>
+            <div style="grid-column: 1 / -1;">
+              <strong>Delivery Address:</strong> ${escapeHtml(info.address)}<br>
+              <strong>Near Address:</strong> ${escapeHtml(info.nearAddress || '-')}<br>
+              <a class="map-link" href="${mapUrl}" target="_blank" rel="noopener noreferrer">Open Google Maps</a>
+            </div>
+          </div>
+        </div>
+      `;
+      container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     async function updateDeliveryStatus(deliveryId, newStatus) {
@@ -94,7 +419,13 @@
         });
         const data = await res.json();
         if (res.ok) {
-          document.getElementById('delivMsg').innerHTML = `<div class="msg">Delivery #${deliveryId} marked as ${newStatus}!</div>`;
+          const msgMap = {
+            ACCEPTED: `Delivery #${deliveryId} accepted! Ready for transit.`,
+            REJECTED: `Delivery #${deliveryId} declined and returned to manager.`,
+            IN_TRANSIT: `Delivery #${deliveryId} marked as In Transit!`,
+            DELIVERED: `Delivery #${deliveryId} delivered and moved to History!`
+          };
+          document.getElementById('delivMsg').innerHTML = `<div class="msg">${msgMap[newStatus] || 'Delivery updated!'}</div>`;
           loadDeliveries();
         } else {
           document.getElementById('delivMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update delivery') + '</div>';
@@ -103,6 +434,140 @@
         document.getElementById('delivMsg').innerHTML = '<div class="err">Server communication error.</div>';
       }
     }
+
+    async function updatePaymentMode(deliveryId, paymentMode) {
+      try {
+        const res = await fetch(API + '/deliveries/' + deliveryId + '/status', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify({ paymentMode })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('delivMsg').innerHTML = `<div class="msg">Payment mode for Delivery #${deliveryId} updated to ${escapeHtml(paymentMode)}.</div>`;
+          loadDeliveries();
+        } else {
+          document.getElementById('delivMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update payment mode') + '</div>';
+        }
+      } catch (err) {
+        document.getElementById('delivMsg').innerHTML = '<div class="err">Server communication error.</div>';
+      }
+    }
+
+    // ── PROFILE TAB ──
+    function updatePhotoPreview(photoVal, nameVal) {
+      const img = document.getElementById('photoPreview');
+      const fallback = document.getElementById('photoFallback');
+      if (photoVal && photoVal.trim()) {
+        img.src = photoVal.trim();
+        img.style.display = 'block';
+        fallback.style.display = 'none';
+        img.onerror = () => {
+          img.style.display = 'none';
+          fallback.style.display = 'flex';
+        };
+      } else {
+        img.style.display = 'none';
+        fallback.style.display = 'flex';
+        const initials = (nameVal || 'DP').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        fallback.textContent = initials || 'DP';
+      }
+    }
+
+    document.getElementById('profPhotoFile').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const size = 180;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          currentPhotoData = canvas.toDataURL('image/jpeg', 0.75);
+          document.getElementById('profPhotoUrl').value = '';
+          updatePhotoPreview(currentPhotoData, document.getElementById('profName').value);
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('profPhotoUrl').addEventListener('input', function(e) {
+      currentPhotoData = e.target.value.trim();
+      updatePhotoPreview(currentPhotoData, document.getElementById('profName').value);
+    });
+
+    async function loadProfile() {
+      try {
+        const res = await fetch(API + '/profile', { headers: { Authorization: token } });
+        const p = await res.json();
+        if (!res.ok) {
+          document.getElementById('profileMsg').innerHTML = '<div class="err">' + (p.error || 'Failed to load profile') + '</div>';
+          return;
+        }
+        document.getElementById('profUserId').textContent = p.userId;
+        document.getElementById('profName').value = p.name || '';
+        document.getElementById('profEmail').value = p.email || '';
+        document.getElementById('profContact').value = p.contact || '';
+        document.getElementById('profAddress').value = p.address || '';
+        document.getElementById('profVehicleType').value = p.vehicleType || 'Bike';
+        document.getElementById('profVehicleNumber').value = p.vehicleNumber || '';
+        document.getElementById('profJoiningDate').value = p.joiningDate || '';
+        document.getElementById('profJoinDisplay').textContent = p.joiningDate || '-';
+
+        currentPhotoData = p.photo || '';
+        document.getElementById('profPhotoUrl').value = (currentPhotoData && !currentPhotoData.startsWith('data:')) ? currentPhotoData : '';
+        updatePhotoPreview(currentPhotoData, p.name);
+      } catch (err) {
+        document.getElementById('profileMsg').innerHTML = '<div class="err">Failed to load profile.</div>';
+      }
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const urlInput = document.getElementById('profPhotoUrl').value.trim();
+      const photoToSave = urlInput ? urlInput : currentPhotoData;
+
+      const body = {
+        name: document.getElementById('profName').value.trim(),
+        email: document.getElementById('profEmail').value.trim(),
+        contact: document.getElementById('profContact').value.trim(),
+        address: document.getElementById('profAddress').value.trim(),
+        photo: photoToSave || '',
+        vehicleType: document.getElementById('profVehicleType').value,
+        vehicleNumber: document.getElementById('profVehicleNumber').value.trim(),
+        joiningDate: document.getElementById('profJoiningDate').value
+      };
+
+      try {
+        const res = await fetch(API + '/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: token },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (res.ok) {
+          localStorage.setItem('userName', data.name);
+          localStorage.setItem('userEmail', data.email);
+          document.getElementById('userName').textContent = data.name;
+          document.getElementById('profJoinDisplay').textContent = data.joiningDate || '-';
+          currentPhotoData = data.photo || '';
+          updatePhotoPreview(currentPhotoData, data.name);
+          document.getElementById('profileMsg').innerHTML = '<div class="msg">Profile updated successfully!</div>';
+        } else {
+          document.getElementById('profileMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update profile') + '</div>';
+        }
+      } catch (err) {
+        document.getElementById('profileMsg').innerHTML = '<div class="err">Server communication error.</div>';
+      }
+    });
 
     loadDeliveries();
   </script>

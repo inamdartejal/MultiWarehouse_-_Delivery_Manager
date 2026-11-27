@@ -44,6 +44,28 @@ public class OrderHandler implements HttpHandler {
         }
     }
 
+    private static String escapeJSON(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
+    }
+
+    private String toEnrichedJSON(Order o) {
+        User customer = DataStore.userMap.get(o.customerId);
+        Product product = DataStore.productMap.get(o.productId);
+        String customerName = (customer != null) ? customer.name : ("Customer #" + o.customerId);
+        String productName = (product != null) ? product.name : ("Product #" + o.productId);
+        double unitPrice = (product != null) ? product.price : 0.0;
+        double totalAmount = unitPrice * o.quantity;
+
+        String base = o.toJSON();
+        // Inject computed display fields before closing brace
+        return base.substring(0, base.length() - 1)
+            + ",\"customerName\":\"" + escapeJSON(customerName) + "\""
+            + ",\"productName\":\"" + escapeJSON(productName) + "\""
+            + ",\"unitPrice\":" + unitPrice
+            + ",\"totalAmount\":" + totalAmount + "}";
+    }
+
     private void handleGetOrders(HttpExchange ex, User user) throws IOException {
         StringBuilder sb = new StringBuilder("[");
         boolean first = true;
@@ -52,14 +74,14 @@ public class OrderHandler implements HttpHandler {
             for (Order o : DataStore.orders) {
                 if (o.customerId == user.id) {
                     if (!first) sb.append(",");
-                    sb.append(o.toJSON());
+                    sb.append(toEnrichedJSON(o));
                     first = false;
                 }
             }
         } else if ("manager".equalsIgnoreCase(user.role) || "admin".equalsIgnoreCase(user.role)) {
             for (Order o : DataStore.orders) {
                 if (!first) sb.append(",");
-                sb.append(o.toJSON());
+                sb.append(toEnrichedJSON(o));
                 first = false;
             }
         } else if ("worker".equalsIgnoreCase(user.role)) {
@@ -72,7 +94,7 @@ public class OrderHandler implements HttpHandler {
             for (Order o : DataStore.orders) {
                 if (assignedOrderIds.contains(o.id)) {
                     if (!first) sb.append(",");
-                    sb.append(o.toJSON());
+                    sb.append(toEnrichedJSON(o));
                     first = false;
                 }
             }
@@ -86,7 +108,7 @@ public class OrderHandler implements HttpHandler {
             for (Order o : DataStore.orders) {
                 if (assignedOrderIds.contains(o.id)) {
                     if (!first) sb.append(",");
-                    sb.append(o.toJSON());
+                    sb.append(toEnrichedJSON(o));
                     first = false;
                 }
             }
@@ -106,6 +128,9 @@ public class OrderHandler implements HttpHandler {
         int productId = BaseHandler.extractInt(body, "productId", -1);
         int quantity = BaseHandler.extractInt(body, "quantity", 1);
         String deliveryAddress = BaseHandler.extract(body, "deliveryAddress").trim();
+        String nearAddress = BaseHandler.extract(body, "nearAddress").trim();
+        String paymentMode = BaseHandler.extract(body, "paymentMode").trim();
+        if (paymentMode.isEmpty()) paymentMode = "Cash on Delivery";
 
         if (productId <= 0 || quantity <= 0 || deliveryAddress.isEmpty()) {
             BaseHandler.sendResponse(ex, 400, "{\"error\":\"Valid productId, quantity, and deliveryAddress are required\"}");
@@ -127,7 +152,8 @@ public class OrderHandler implements HttpHandler {
         prod.stockQty -= quantity;
 
         String createdAt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
-        Order order = new Order(DataStore.nextOrderId++, user.id, productId, quantity, "PENDING", deliveryAddress, createdAt);
+        Order order = new Order(DataStore.nextOrderId++, user.id, productId, quantity, "PENDING",
+            deliveryAddress, createdAt, nearAddress, paymentMode);
 
         DataStore.orders.add(order);
         DataStore.orderMap.put(order.id, order);
@@ -135,15 +161,10 @@ public class OrderHandler implements HttpHandler {
         DataStore.saveOrders();
         DataStore.saveProducts();
 
-        BaseHandler.sendResponse(ex, 201, order.toJSON());
+        BaseHandler.sendResponse(ex, 201, toEnrichedJSON(order));
     }
 
     private void handleUpdateOrderStatus(HttpExchange ex, User user, String path) throws IOException {
-        if (!"manager".equalsIgnoreCase(user.role) && !"admin".equalsIgnoreCase(user.role)) {
-            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Manager or Admin only\"}");
-            return;
-        }
-
         int id = BaseHandler.extractId(path);
         Order o = DataStore.orderMap.get(id);
         if (o == null) {
@@ -151,16 +172,44 @@ public class OrderHandler implements HttpHandler {
             return;
         }
 
-        String body = BaseHandler.readBody(ex);
-        String status = BaseHandler.extract(body, "status").trim();
-        if (status.isEmpty()) {
-            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Status is required\"}");
+        boolean isManagerOrAdmin = "manager".equalsIgnoreCase(user.role) || "admin".equalsIgnoreCase(user.role);
+        boolean isAssignedPartner = false;
+        if ("delivery".equalsIgnoreCase(user.role)) {
+            for (Delivery d : DataStore.deliveries) {
+                if (d.orderId == o.id && d.partnerId == user.id) {
+                    isAssignedPartner = true;
+                    break;
+                }
+            }
+        }
+
+        if (!isManagerOrAdmin && !isAssignedPartner) {
+            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden\"}");
             return;
         }
 
-        o.status = status;
-        DataStore.saveOrders();
+        String body = BaseHandler.readBody(ex);
+        String status = BaseHandler.extract(body, "status").trim();
+        String paymentMode = BaseHandler.extract(body, "paymentMode").trim();
 
-        BaseHandler.sendResponse(ex, 200, o.toJSON());
+        if (status.isEmpty() && paymentMode.isEmpty()) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Status or paymentMode is required\"}");
+            return;
+        }
+
+        if (!status.isEmpty()) {
+            if (!isManagerOrAdmin) {
+                BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Manager or Admin only for order status\"}");
+                return;
+            }
+            o.status = status;
+        }
+
+        if (!paymentMode.isEmpty()) {
+            o.paymentMode = paymentMode;
+        }
+
+        DataStore.saveOrders();
+        BaseHandler.sendResponse(ex, 200, toEnrichedJSON(o));
     }
 }

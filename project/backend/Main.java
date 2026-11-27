@@ -19,6 +19,7 @@ public class Main {
         server.createContext("/api/tasks",      new handler.TaskHandler());
         server.createContext("/api/deliveries", new handler.DeliveryHandler());
         server.createContext("/api/users",      new handler.AdminHandler());
+        server.createContext("/api/profile",    new handler.ProfileHandler());
 
         server.setExecutor(null);
         server.start();
