@@ -83,12 +83,12 @@ public class DataStore {
         File prodFile = new File(DATA_DIR, "products.txt");
         if (!prodFile.exists()) {
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(prodFile))) {
-                bw.write("id,name,price,stockQty,warehouseId,category\n" +
-                         "1,Bluetooth Headphones,2499.0,50,1,Electronics\n" +
-                         "2,Wireless Mouse,1200.0,80,1,Electronics\n" +
-                         "3,USB Docking Station,3500.0,30,2,Electronics\n" +
-                         "4,Mechanical Keyboard,4500.0,20,2,Electronics\n" +
-                         "5,Power Bank 20000mAh,1800.0,60,1,Electronics\n");
+                bw.write("id,name,price,stockQty,warehouseId,category,imageUrl,description\n" +
+                         "1,Bluetooth Headphones,2499.0,50,1,Electronics,images/bluetooth-headphones.jpg,\n" +
+                         "2,Wireless Mouse,1200.0,80,1,Electronics,images/wireless-mouse.jpg,\n" +
+                         "3,USB Docking Station,3500.0,30,2,Electronics,images/usb-docking-station.jpg,\n" +
+                         "4,Mechanical Keyboard,4500.0,20,2,Electronics,images/mechanical-keyboard.jpg,\n" +
+                         "5,Power Bank 20000mAh,1800.0,60,1,Electronics,images/power-bank-20000mah.jpg,\n");
             } catch (Exception ignored) {}
         }
 
@@ -112,6 +112,13 @@ public class DataStore {
                 bw.write("id,orderId,partnerId,status,assignedAt,deliveredAt\n");
             } catch (Exception ignored) {}
         }
+
+        File sesFile = new File(DATA_DIR, "sessions.txt");
+        if (!sesFile.exists()) {
+            try (BufferedWriter bw = new BufferedWriter(new FileWriter(sesFile))) {
+                bw.write("token,userId\n");
+            } catch (Exception ignored) {}
+        }
     }
 
     public static void loadAll() {
@@ -122,6 +129,7 @@ public class DataStore {
         loadOrders();
         loadTasks();
         loadDeliveries();
+        loadSessions();
     }
 
     public static void loadUsers() {
@@ -281,6 +289,37 @@ public class DataStore {
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
             bw.write("id,orderId,partnerId,status,assignedAt,deliveredAt\n");
             for (Delivery d : deliveries) { bw.write(d.toCSV()); bw.newLine(); }
+        } catch (Exception ignored) {}
+    }
+
+    public static void loadSessions() {
+        sessions.clear();
+        File f = getFile("sessions.txt");
+        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+            String line; br.readLine();
+            while ((line = br.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
+                String[] p = line.split(",", -1);
+                if (p.length >= 2) {
+                    String token = p[0].trim();
+                    int userId = Integer.parseInt(p[1].trim());
+                    if (!token.isEmpty() && userMap.containsKey(userId)) {
+                        sessions.put(token, userId);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static synchronized void saveSessions() {
+        File f = getFile("sessions.txt");
+        f.getParentFile().mkdirs();
+        try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
+            bw.write("token,userId\n");
+            for (Map.Entry<String, Integer> entry : sessions.entrySet()) {
+                bw.write(entry.getKey() + "," + entry.getValue());
+                bw.newLine();
+            }
         } catch (Exception ignored) {}
     }
 

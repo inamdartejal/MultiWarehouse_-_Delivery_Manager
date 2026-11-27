@@ -251,11 +251,12 @@
 
   <script src="../js/common.js"></script>
   <script>
-    const { escapeHtml, buildFallbackProductSvg: buildFallbackSvg, logoutUser } = window.AppUtils;
+    const { escapeHtml, resolveProductImage, buildFallbackProductSvg: buildFallbackSvg, syncTabUrl, restoreInitialTab, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
+    const role = (localStorage.getItem('role') || '').trim().toLowerCase();
     const currentUserId = parseInt(localStorage.getItem('userId') || '0', 10);
-    if (!token || localStorage.getItem('role') !== 'admin') window.location.href = 'login.html';
+    if (!token || role !== 'admin') window.location.href = 'login.html';
     document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Admin';
 
     let allProducts = [];
@@ -268,7 +269,8 @@
       document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('tab-' + name).classList.add('active');
-      btn.classList.add('active');
+      if (btn) btn.classList.add('active');
+      syncTabUrl(name);
       if (name === 'products') loadProducts();
       if (name === 'warehouses') loadWarehouses();
       if (name === 'users') loadUsers();
@@ -348,8 +350,9 @@
           const wh = whMap[p.warehouseId];
           const whName = wh ? `${wh.name} (${wh.location})` : `Warehouse ${p.warehouseId}`;
           const fallback = buildFallbackSvg(p.name);
-          const hasCustom = p.imageUrl && p.imageUrl.trim().length > 0;
-          const imgSrc = hasCustom ? p.imageUrl.trim() : fallback;
+          const customImg = resolveProductImage(p.imageUrl);
+          const hasCustom = customImg.length > 0;
+          const imgSrc = hasCustom ? customImg : fallback;
 
           const card = document.createElement('div');
           card.className = 'admin-prod-card';
@@ -373,9 +376,10 @@
           `;
           card.querySelector('.del-prod-btn').addEventListener('click', () => deleteProduct(p.id, p.name));
           const imgEl = card.querySelector('img');
-          if (!hasCustom) {
-            imgEl.style.objectFit = 'contain';
-            imgEl.style.padding = '16px';
+          imgEl.style.objectFit = 'contain';
+          imgEl.style.padding = hasCustom ? '10px' : '16px';
+          if (hasCustom && imgEl.parentElement) {
+            imgEl.parentElement.style.background = '#ffffff';
           }
           imgEl.onerror = () => {
             imgEl.src = fallback;
@@ -729,7 +733,7 @@
       }
     });
 
-    loadProducts();
+    restoreInitialTab('products', showTab);
   </script>
 </body>
 </html>

@@ -8,6 +8,16 @@
       .replace(/'/g, '&#39;');
   }
 
+  function resolveProductImage(url) {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    if (/^(https?:|data:|\/|\.\.\/)/i.test(raw)) return raw;
+    if (window.location.pathname.indexOf('/pages/') !== -1 || window.location.href.indexOf('/pages/') !== -1) {
+      return '../' + raw;
+    }
+    return raw;
+  }
+
   function buildFallbackProductSvg(name) {
     const lower = String(name || '').toLowerCase();
     let icon = '<rect x="18" y="14" width="28" height="20" rx="2" stroke="#2c3e50" stroke-width="2" fill="#eaf2f8"/><line x1="14" y1="38" x2="50" y2="38" stroke="#2c3e50" stroke-width="2.5"/>';
@@ -104,6 +114,41 @@
     return result;
   }
 
+  function syncTabUrl(tabName) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', tabName);
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (e) {}
+  }
+
+  function restoreInitialTab(defaultTab, showTabFn) {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('tab') || defaultTab;
+    const buttons = document.querySelectorAll('.tab-btn');
+    let matchBtn = null;
+    buttons.forEach(function (b) {
+      const handler = b.getAttribute('onclick') || '';
+      if (handler.indexOf("'" + requested + "'") !== -1) {
+        matchBtn = b;
+      }
+    });
+    const targetTab = matchBtn ? requested : defaultTab;
+    if (!matchBtn) {
+      buttons.forEach(function (b) {
+        const handler = b.getAttribute('onclick') || '';
+        if (!matchBtn && handler.indexOf("'" + targetTab + "'") !== -1) {
+          matchBtn = b;
+        }
+      });
+    }
+    if (matchBtn && typeof showTabFn === 'function') {
+      showTabFn(targetTab, matchBtn);
+      return true;
+    }
+    return false;
+  }
+
   function logoutUser(apiBase, token, redirectUrl) {
     fetch(apiBase + '/logout', { method: 'POST', headers: { Authorization: token } }).catch(function () {});
     localStorage.clear();
@@ -112,9 +157,12 @@
 
   global.AppUtils = {
     escapeHtml: escapeHtml,
+    resolveProductImage: resolveProductImage,
     buildFallbackProductSvg: buildFallbackProductSvg,
     getProductDescription: getProductDescription,
     groupProductsByName: groupProductsByName,
+    syncTabUrl: syncTabUrl,
+    restoreInitialTab: restoreInitialTab,
     logoutUser: logoutUser
   };
 })(window);

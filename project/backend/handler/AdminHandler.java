@@ -192,6 +192,7 @@ public class AdminHandler implements HttpHandler {
         }
 
         DataStore.sessions.entrySet().removeIf(entry -> entry.getValue() == target.id);
+        DataStore.saveSessions();
         DataStore.users.removeIf(u -> u.id == target.id);
         DataStore.userMap.remove(target.id);
         DataStore.saveUsers();

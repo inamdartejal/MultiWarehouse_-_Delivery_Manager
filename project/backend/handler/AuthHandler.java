@@ -48,6 +48,7 @@ public class AuthHandler implements HttpHandler {
         if (matched != null) {
             String token = UUID.randomUUID().toString();
             DataStore.sessions.put(token, matched.id);
+            DataStore.saveSessions();
             String json = buildAuthJSON(token, matched);
             BaseHandler.sendResponse(ex, 200, json);
         } else {
@@ -99,6 +100,7 @@ public class AuthHandler implements HttpHandler {
 
         String token = UUID.randomUUID().toString();
         DataStore.sessions.put(token, newUser.id);
+        DataStore.saveSessions();
         BaseHandler.sendResponse(ex, 201, buildAuthJSON(token, newUser));
     }
 
@@ -118,6 +120,7 @@ public class AuthHandler implements HttpHandler {
         String token = BaseHandler.getToken(ex);
         if (token != null) {
             DataStore.sessions.remove(token);
+            DataStore.saveSessions();
         }
         BaseHandler.sendResponse(ex, 200, "{\"message\":\"Logged out\"}");
     }

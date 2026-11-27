@@ -163,8 +163,10 @@
         ? p.warehouseLabel
         : (wh ? (wh.name + ' (' + wh.location + ')') : ('Warehouse ' + p.warehouseId));
       const fallbackSvg = buildFallbackProductSvg(p.name, p.category);
-      const hasCustomImg = p.imageUrl && p.imageUrl.trim().length > 0;
-      const imgSrc = hasCustomImg ? p.imageUrl.trim() : fallbackSvg;
+      const resolver = window.AppUtils && window.AppUtils.resolveProductImage;
+      const customImg = resolver ? resolver(p.imageUrl) : (p.imageUrl ? p.imageUrl.trim() : '');
+      const hasCustomImg = customImg.length > 0;
+      const imgSrc = hasCustomImg ? customImg : fallbackSvg;
 
       let stockHtml = '';
       if (p.stockQty <= 0) {
@@ -199,9 +201,10 @@
 
       const imgEl = card.querySelector('img');
       if (imgEl) {
-        if (!hasCustomImg) {
-          imgEl.style.objectFit = 'contain';
-          imgEl.style.padding = '18px';
+        imgEl.style.objectFit = 'contain';
+        imgEl.style.padding = hasCustomImg ? '10px' : '18px';
+        if (hasCustomImg && imgEl.parentElement) {
+          imgEl.parentElement.style.background = '#ffffff';
         }
         imgEl.addEventListener('error', function () {
           imgEl.src = imgEl.getAttribute('data-fallback');

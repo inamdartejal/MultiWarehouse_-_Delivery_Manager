@@ -107,7 +107,7 @@
     const { escapeHtml, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
-    const role = localStorage.getItem('role');
+    const role = (localStorage.getItem('role') || '').trim().toLowerCase();
     if (!token || (role !== 'worker' && role !== 'admin')) {
       window.location.href = 'login.html';
     }

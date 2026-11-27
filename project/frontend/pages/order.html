@@ -151,10 +151,10 @@
 
   <script src="../js/common.js"></script>
   <script>
-    const { buildFallbackProductSvg: buildFallbackSvg, groupProductsByName, logoutUser } = window.AppUtils;
+    const { resolveProductImage, buildFallbackProductSvg: buildFallbackSvg, groupProductsByName, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
-    const role = localStorage.getItem('role');
+    const role = (localStorage.getItem('role') || '').trim().toLowerCase();
     if (!token || role !== 'customer') {
       window.location.href = 'login.html';
     }
@@ -219,16 +219,18 @@
 
         const fallback = buildFallbackSvg(selectedProduct.name);
         const imgEl = document.getElementById('prodImg');
-        if (selectedProduct.imageUrl && selectedProduct.imageUrl.trim()) {
-          imgEl.src = selectedProduct.imageUrl.trim();
+        const resolvedImg = resolveProductImage(selectedProduct.imageUrl);
+        imgEl.style.objectFit = 'contain';
+        if (resolvedImg) {
+          imgEl.src = resolvedImg;
+          imgEl.style.padding = '10px';
+          if (imgEl.parentElement) imgEl.parentElement.style.background = '#ffffff';
           imgEl.onerror = () => {
             imgEl.src = fallback;
-            imgEl.style.objectFit = 'contain';
             imgEl.style.padding = '20px';
           };
         } else {
           imgEl.src = fallback;
-          imgEl.style.objectFit = 'contain';
           imgEl.style.padding = '20px';
         }
 
