@@ -14,13 +14,13 @@ public class Main {
         server.createContext("/api/register",   new handler.AuthHandler());
         server.createContext("/api/logout",     new handler.AuthHandler());
         server.createContext("/api/me",         new handler.AuthHandler());
-        server.createContext("/api/products",   new handler.ProductHandler());
-        server.createContext("/api/warehouses", new handler.WarehouseHandler());
+        server.createContext("/api/products",       new handler.ProductHandler());
+        server.createContext("/api/public/catalog", new handler.ProductHandler());
+        server.createContext("/api/warehouses",     new handler.WarehouseHandler());
         server.createContext("/api/orders",     new handler.OrderHandler());
         server.createContext("/api/tasks",      new handler.TaskHandler());
         server.createContext("/api/deliveries", new handler.DeliveryHandler());
         server.createContext("/api/users",      new handler.AdminHandler());
-        server.createContext("/api/profile",    new handler.ProfileHandler());
 
         server.setExecutor(null);
         server.start();

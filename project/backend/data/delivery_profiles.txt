@@ -1,2 +1,0 @@
-userId,name,email,contact,address,photo,vehicleType,vehicleNumber,joiningDate
-5,Mohan Rao,mohan@delivery.com,+91 9876543210,12 Delivery Hub Road__COMMA__ Mumbai,,Bike,MH-01-DL-4052,2025-01-15

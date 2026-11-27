@@ -2,3 +2,4 @@ id,name,location,managerId
 1,Warehouse Alpha,Mumbai,2
 2,Warehouse Beta,Pune,2
 3,RIT,RIT,1234
+4,sakshi,patan,8

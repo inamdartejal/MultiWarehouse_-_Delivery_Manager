@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Place Order - Multi-Warehouse &amp; Delivery Manager</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .order-layout {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .summary-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      padding: 18px;
+    }
+    .summary-img-wrap {
+      height: 190px;
+      background: #f4f6f8;
+      border: 1px solid #ddd;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .summary-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .summary-meta-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+    .summary-total-box {
+      margin-top: 12px;
+      background: #eaf2f8;
+      border: 1px solid #2980b9;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 16px;
+      color: #2c3e50;
+    }
+    .phone-choice-group {
+      border: 1px solid #ddd;
+      background: #f9f9f9;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .phone-radio-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: normal;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .phone-radio-label input[type="radio"] {
+      width: auto;
+      margin: 0;
+    }
+    @media (max-width: 800px) {
+      .order-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Place Electronics Order</h1>
+    <span>
+      Welcome, <strong id="userName"></strong> &nbsp;|&nbsp;
+      <a href="customer-panel.html" style="color:#ecf0f1; text-decoration:none; margin-right:10px;">&larr; Back to Products</a>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </span>
+  </header>
+
+  <div class="container">
+    <div id="orderMsg"></div>
+
+    <div id="orderMain" class="order-layout" style="display:none;">
+      <div class="summary-card">
+        <div class="summary-img-wrap">
+          <img id="prodImg" alt="Product image">
+        </div>
+        <h2 id="prodName" style="margin-bottom:6px;"></h2>
+        <p id="prodDesc" style="font-size:13px; color:#555; margin-bottom:12px;"></p>
+
+        <div class="summary-meta-row">
+          <span>Category</span>
+          <strong id="prodCat">-</strong>
+        </div>
+        <div class="summary-meta-row">
+          <span>Warehouse Hub</span>
+          <strong id="prodWh">-</strong>
+        </div>
+        <div class="summary-meta-row">
+          <span>Unit Price</span>
+          <strong id="prodPrice">-</strong>
+        </div>
+        <div class="summary-meta-row">
+          <span>Available Stock</span>
+          <strong id="prodStock">-</strong>
+        </div>
+        <div class="summary-total-box">
+          <span>Order Total</span>
+          <strong id="orderTotalDisplay">&#8377;0.00</strong>
+        </div>
+      </div>
+
+      <form id="placeOrderForm">
+        <h3>Delivery &amp; Checkout Details</h3>
+        <input type="hidden" id="selectedProductId">
+
+        <label for="orderQty">Quantity</label>
+        <input type="number" id="orderQty" min="1" value="1" required>
+
+        <label for="deliveryAddr">Delivery Address</label>
+        <input type="text" id="deliveryAddr" placeholder="Enter full delivery address" required>
+
+        <label for="nearAddr">Near Address / Landmark</label>
+        <input type="text" id="nearAddr" placeholder="e.g. Near City Mall, Opposite Metro Station">
+
+        <label>Contact Mobile Number for Delivery</label>
+        <div class="phone-choice-group">
+          <label class="phone-radio-label" id="samePhoneOptionWrap">
+            <input type="radio" name="phoneChoice" value="registered" id="radioRegistered" checked>
+            <span id="registeredPhoneLabel">Use registered mobile number</span>
+          </label>
+          <label class="phone-radio-label" style="margin-bottom:0;">
+            <input type="radio" name="phoneChoice" value="other" id="radioOther">
+            <span>Use another mobile number</span>
+          </label>
+          <div id="otherPhoneWrap" style="display:none; margin-top:10px;">
+            <input type="tel" id="otherPhoneInput" placeholder="Enter 10-digit mobile number" style="margin-bottom:0;">
+          </div>
+        </div>
+
+        <label for="paymentMode">Mode of Payment</label>
+        <select id="paymentMode">
+          <option value="Cash on Delivery">Cash on Delivery</option>
+          <option value="UPI">UPI</option>
+          <option value="Card">Card</option>
+          <option value="Net Banking">Net Banking</option>
+        </select>
+
+        <button type="submit" class="green" id="confirmOrderBtn">Confirm Order</button>
+        <a href="customer-panel.html" style="margin-left:10px; color:#2980b9; text-decoration:none; font-size:14px;">Cancel</a>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/common.js"></script>
+  <script>
+    const { buildFallbackProductSvg: buildFallbackSvg, logoutUser } = window.AppUtils;
+    const API = 'http://localhost:8080/api';
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    if (!token || role !== 'customer') {
+      window.location.href = 'login.html';
+    }
+    document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Customer';
+
+    let selectedProduct = null;
+    let registeredPhone = localStorage.getItem('userPhone') || '';
+
+    function logout() {
+      logoutUser(API, token, 'login.html');
+    }
+
+    function updatePhoneUi() {
+      const radioReg = document.getElementById('radioRegistered');
+      const radioOther = document.getElementById('radioOther');
+      const regWrap = document.getElementById('samePhoneOptionWrap');
+      const regLabel = document.getElementById('registeredPhoneLabel');
+      const otherWrap = document.getElementById('otherPhoneWrap');
+      const otherInput = document.getElementById('otherPhoneInput');
+
+      if (registeredPhone) {
+        regWrap.style.display = 'flex';
+        regLabel.textContent = 'Use registered mobile number (' + registeredPhone + ')';
+      } else {
+        regWrap.style.display = 'none';
+        radioOther.checked = true;
+      }
+
+      const useOther = radioOther.checked;
+      otherWrap.style.display = useOther ? 'block' : 'none';
+      otherInput.required = useOther;
+    }
+
+    document.getElementById('radioRegistered').addEventListener('change', updatePhoneUi);
+    document.getElementById('radioOther').addEventListener('change', updatePhoneUi);
+
+    function updateTotal() {
+      if (!selectedProduct) return;
+      const qty = Math.max(1, parseInt(document.getElementById('orderQty').value || '1', 10));
+      const total = Number(selectedProduct.price) * qty;
+      document.getElementById('orderTotalDisplay').innerHTML = '&#8377;' + total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    document.getElementById('orderQty').addEventListener('input', updateTotal);
+
+    async function initOrderPage() {
+      const params = new URLSearchParams(window.location.search);
+      const productId = parseInt(params.get('productId') || '0', 10);
+      if (!productId) {
+        document.getElementById('orderMsg').innerHTML = '<div class="err">No product selected. <a href="customer-panel.html">Browse available products</a></div>';
+        return;
+      }
+
+      try {
+        const [meRes, prodRes, whRes] = await Promise.all([
+          fetch(API + '/me', { headers: { Authorization: token } }),
+          fetch(API + '/products', { headers: { Authorization: token } }),
+          fetch(API + '/warehouses', { headers: { Authorization: token } })
+        ]);
+
+        if (meRes.ok) {
+          const me = await meRes.json();
+          if (me.phone) {
+            registeredPhone = me.phone;
+            localStorage.setItem('userPhone', me.phone);
+          }
+        }
+        updatePhoneUi();
+
+        const products = await prodRes.json();
+        const warehouses = whRes.ok ? await whRes.json() : [];
+        const whMap = {};
+        if (Array.isArray(warehouses)) warehouses.forEach(w => { whMap[w.id] = w; });
+
+        selectedProduct = Array.isArray(products) ? products.find(p => p.id === productId) : null;
+        if (!selectedProduct) {
+          document.getElementById('orderMsg').innerHTML = '<div class="err">Selected product was not found. <a href="customer-panel.html">Return to products</a></div>';
+          return;
+        }
+
+        const wh = whMap[selectedProduct.warehouseId];
+        const fallback = buildFallbackSvg(selectedProduct.name);
+        const imgEl = document.getElementById('prodImg');
+        if (selectedProduct.imageUrl && selectedProduct.imageUrl.trim()) {
+          imgEl.src = selectedProduct.imageUrl.trim();
+          imgEl.onerror = () => {
+            imgEl.src = fallback;
+            imgEl.style.objectFit = 'contain';
+            imgEl.style.padding = '20px';
+          };
+        } else {
+          imgEl.src = fallback;
+          imgEl.style.objectFit = 'contain';
+          imgEl.style.padding = '20px';
+        }
+
+        document.getElementById('selectedProductId').value = selectedProduct.id;
+        document.getElementById('prodName').textContent = selectedProduct.name;
+        document.getElementById('prodDesc').textContent = selectedProduct.description || 'Quality electronics item dispatched directly from our regional warehouse.';
+        document.getElementById('prodCat').textContent = selectedProduct.category;
+        document.getElementById('prodWh').textContent = wh ? `${wh.name} (${wh.location})` : `Warehouse ${selectedProduct.warehouseId}`;
+        document.getElementById('prodPrice').innerHTML = '&#8377;' + Number(selectedProduct.price).toLocaleString('en-IN');
+        document.getElementById('prodStock').textContent = selectedProduct.stockQty + ' units';
+
+        const qtyInput = document.getElementById('orderQty');
+        qtyInput.max = Math.max(1, selectedProduct.stockQty);
+        if (selectedProduct.stockQty <= 0) {
+          document.getElementById('confirmOrderBtn').disabled = true;
+          document.getElementById('confirmOrderBtn').textContent = 'Out of Stock';
+        }
+
+        updateTotal();
+        document.getElementById('orderMain').style.display = 'grid';
+      } catch (err) {
+        document.getElementById('orderMsg').innerHTML = '<div class="err">Failed to load product details from server.</div>';
+      }
+    }
+
+    document.getElementById('placeOrderForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const productId = parseInt(document.getElementById('selectedProductId').value, 10);
+      const quantity = parseInt(document.getElementById('orderQty').value, 10);
+      const deliveryAddress = document.getElementById('deliveryAddr').value.trim();
+      const nearAddress = document.getElementById('nearAddr').value.trim();
+      const paymentMode = document.getElementById('paymentMode').value;
+
+      const useRegistered = document.getElementById('radioRegistered').checked && registeredPhone;
+      const contactPhone = useRegistered ? registeredPhone : document.getElementById('otherPhoneInput').value.trim();
+      const phoneDigits = contactPhone.replace(/[^0-9]/g, '');
+
+      if (phoneDigits.length < 10) {
+        document.getElementById('orderMsg').innerHTML = '<div class="err">Please provide a valid 10-digit mobile number for delivery contact.</div>';
+        return;
+      }
+
+      const btn = document.getElementById('confirmOrderBtn');
+      btn.disabled = true;
+      btn.textContent = 'Placing Order...';
+
+      try {
+        const res = await fetch(API + '/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': token },
+          body: JSON.stringify({ productId, quantity, deliveryAddress, nearAddress, paymentMode, contactPhone })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('orderMsg').innerHTML =
+            `<div class="msg">Order ${data.id} placed successfully! Redirecting to My Orders...</div>`;
+          setTimeout(() => {
+            window.location.href = 'customer-panel.html?tab=myorders';
+          }, 900);
+        } else {
+          document.getElementById('orderMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to place order') + '</div>';
+          btn.disabled = false;
+          btn.textContent = 'Confirm Order';
+        }
+      } catch (err) {
+        document.getElementById('orderMsg').innerHTML = '<div class="err">Server connection error.</div>';
+        btn.disabled = false;
+        btn.textContent = 'Confirm Order';
+      }
+    });
+
+    initOrderPage();
+  </script>
+</body>
+</html>

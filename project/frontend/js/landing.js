@@ -1,4 +1,5 @@
 (function () {
+  const { escapeHtml, buildFallbackProductSvg, getProductDescription } = window.AppUtils;
   const API = 'http://localhost:8080/api';
   const ROLE_DASHBOARDS = {
     admin: 'pages/admin-panel.html',
@@ -8,21 +9,9 @@
     delivery: 'pages/delivery-panel.html'
   };
 
-  const WAREHOUSE_NAMES = {
-    1: 'Warehouse Alpha (Mumbai)',
-    2: 'Warehouse Beta (Pune)'
-  };
-
-  // Public Electronics Warehouse Inventory (shown without login; synced live from /api/products if signed in)
-  let catalogProducts = [
-    { id: 1, name: 'Bluetooth Headphones', price: 2499.0, stockQty: 45, warehouseId: 1, category: 'Electronics' },
-    { id: 2, name: 'Wireless Mouse', price: 1200.0, stockQty: 79, warehouseId: 1, category: 'Electronics' },
-    { id: 3, name: 'USB Docking Station', price: 3500.0, stockQty: 35, warehouseId: 2, category: 'Electronics' },
-    { id: 4, name: 'Mechanical Keyboard', price: 4500.0, stockQty: 19, warehouseId: 2, category: 'Electronics' },
-    { id: 5, name: 'Power Bank 20000mAh', price: 1800.0, stockQty: 59, warehouseId: 1, category: 'Electronics' },
-    { id: 6, name: 'RGB Wireless Gaming Mouse', price: 3499.0, stockQty: 28, warehouseId: 1, category: 'Peripherals' }
-  ];
-
+  let catalogProducts = [];
+  let warehousesList = [];
+  let warehouseMap = {};
   let authenticatedRole = null;
 
   // Mobile navigation toggle
@@ -50,143 +39,75 @@
     localStorage.removeItem('userName');
     localStorage.removeItem('userEmail');
     localStorage.removeItem('warehouseId');
-  }
-
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    localStorage.removeItem('userPhone');
   }
 
   function updateSummaryStats() {
-    const totalSkus = catalogProducts.length;
-    const totalUnits = catalogProducts.reduce(function (sum, p) { return sum + Number(p.stockQty || 0); }, 0);
-    const whIds = new Set(catalogProducts.map(function (p) { return p.warehouseId; }));
-
     const statWh = document.getElementById('statWarehouses');
     const statProd = document.getElementById('statProducts');
     const statUnits = document.getElementById('statUnits');
-    if (statWh) statWh.textContent = String(Math.max(2, whIds.size));
-    if (statProd) statProd.textContent = String(totalSkus);
+    const totalUnits = catalogProducts.reduce(function (sum, p) { return sum + Number(p.stockQty || 0); }, 0);
+
+    if (statWh) statWh.textContent = String(warehousesList.length);
+    if (statProd) statProd.textContent = String(catalogProducts.length);
     if (statUnits) statUnits.textContent = String(totalUnits);
-
-    const wh1 = catalogProducts.filter(function (p) { return Number(p.warehouseId) === 1; });
-    const wh2 = catalogProducts.filter(function (p) { return Number(p.warehouseId) === 2; });
-
-    const wh1Skus = document.getElementById('wh1Skus');
-    const wh1Units = document.getElementById('wh1Units');
-    const wh2Skus = document.getElementById('wh2Skus');
-    const wh2Units = document.getElementById('wh2Units');
-
-    if (wh1Skus) wh1Skus.textContent = String(wh1.length);
-    if (wh1Units) wh1Units.textContent = String(wh1.reduce(function (s, p) { return s + Number(p.stockQty || 0); }, 0));
-    if (wh2Skus) wh2Skus.textContent = String(wh2.length);
-    if (wh2Units) wh2Units.textContent = String(wh2.reduce(function (s, p) { return s + Number(p.stockQty || 0); }, 0));
   }
 
-  function renderCatalog() {
-    const tbody = document.getElementById('publicCatalogTable');
-    const searchInput = document.getElementById('catalogSearch');
-    const warehouseSelect = document.getElementById('catalogWarehouse');
-    const categorySelect = document.getElementById('catalogCategory');
-    if (!tbody) return;
+  function renderWarehouseHubs() {
+    const grid = document.getElementById('warehouseHubsGrid');
+    if (!grid) return;
 
-    const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
-    const whFilter = warehouseSelect ? warehouseSelect.value : 'ALL';
-    const category = categorySelect ? categorySelect.value : 'ALL';
-
-    const filtered = catalogProducts.filter(function (p) {
-      const matchesQuery = !query ||
-        String(p.name).toLowerCase().includes(query) ||
-        String(p.category).toLowerCase().includes(query);
-      const matchesWh = whFilter === 'ALL' || String(p.warehouseId) === whFilter;
-      const matchesCat = category === 'ALL' || p.category === category;
-      return matchesQuery && matchesWh && matchesCat;
-    });
-
-    tbody.innerHTML = '';
-
-    if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7">No matching products found in the selected warehouse.</td></tr>';
+    if (warehousesList.length === 0) {
+      grid.innerHTML = '<div class="empty-state-box">Warehouse data will appear once the backend server is running.</div>';
       return;
     }
 
-    filtered.forEach(function (p) {
-      const tr = document.createElement('tr');
-      const whLabel = WAREHOUSE_NAMES[p.warehouseId] || ('Warehouse #' + p.warehouseId);
-      let stockHtml = '';
-      if (p.stockQty <= 0) {
-        stockHtml = '<span class="stock-out">Out of Stock</span>';
-      } else if (p.stockQty < 10) {
-        stockHtml = '<span class="stock-low">' + p.stockQty + ' (Low Stock)</span>';
-      } else {
-        stockHtml = '<span class="stock-ok">' + p.stockQty + ' units</span>';
-      }
+    grid.innerHTML = '';
+    warehousesList.forEach(function (w) {
+      const whProducts = catalogProducts.filter(function (p) { return Number(p.warehouseId) === Number(w.id); });
+      const totalUnits = whProducts.reduce(function (sum, p) { return sum + Number(p.stockQty || 0); }, 0);
+      const cats = Array.from(new Set(whProducts.map(function (p) { return p.category; }).filter(Boolean)));
+      const catSummary = cats.length > 0 ? cats.join(', ') : 'General Electronics Inventory';
 
-      tr.innerHTML =
-        '<td>#' + escapeHtml(p.id) + '</td>' +
-        '<td><strong>' + escapeHtml(p.name) + '</strong></td>' +
-        '<td>' + escapeHtml(p.category) + '</td>' +
-        '<td><span class="hub-pill">' + escapeHtml(whLabel) + '</span></td>' +
-        '<td>&#8377;' + Number(p.price).toLocaleString('en-IN') + '</td>' +
-        '<td>' + stockHtml + '</td>' +
-        '<td><button type="button" class="small green order-cta-btn" data-product="' + escapeHtml(p.name) + '">Order</button></td>';
-
-      tbody.appendChild(tr);
+      const card = document.createElement('article');
+      card.className = 'hub-card';
+      card.innerHTML =
+        '<div class="hub-header">' +
+          '<h3>' + escapeHtml(w.name) + '</h3>' +
+          '<span class="hub-badge">Hub ' + escapeHtml(w.id) + ' &bull; ' + escapeHtml(w.location) + '</span>' +
+        '</div>' +
+        '<p class="hub-desc">Active electronics fulfillment hub handling ' + escapeHtml(catSummary) + '.</p>' +
+        '<div class="hub-stats-row">' +
+          '<span><strong>SKUs:</strong> ' + whProducts.length + '</span>' +
+          '<span><strong>Units in Stock:</strong> ' + totalUnits + '</span>' +
+          '<span><strong>Location:</strong> ' + escapeHtml(w.location) + '</span>' +
+        '</div>';
+      grid.appendChild(card);
     });
+  }
 
-    tbody.querySelectorAll('.order-cta-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        handleOrderClick(btn.getAttribute('data-product'));
+  function syncFilterOptions() {
+    const whSelect = document.getElementById('catalogWarehouse');
+    if (whSelect) {
+      const currentWh = whSelect.value;
+      whSelect.innerHTML = '<option value="ALL">All Warehouses</option>';
+      warehousesList.forEach(function (w) {
+        const opt = document.createElement('option');
+        opt.value = String(w.id);
+        opt.textContent = w.name + ' (' + w.location + ')';
+        whSelect.appendChild(opt);
       });
-    });
-  }
-
-  function handleOrderClick(productName) {
-    const msgEl = document.getElementById('catalogMsg');
-
-    if (authenticatedRole === 'customer') {
-      window.location.href = 'pages/customer-panel.html';
-      return;
-    }
-
-    if (authenticatedRole && ROLE_DASHBOARDS[authenticatedRole]) {
-      if (msgEl) {
-        msgEl.innerHTML =
-          '<div class="err">You are currently signed in as <strong>' +
-          escapeHtml(authenticatedRole) +
-          '</strong>. Please sign out and log in with a Customer account to place orders.</div>';
+      if (currentWh && (currentWh === 'ALL' || warehouseMap[currentWh])) {
+        whSelect.value = currentWh;
       }
-      return;
     }
 
-    // Not signed in: redirect to centralized login page before ordering
-    try {
-      sessionStorage.setItem('pendingOrderProduct', productName || '');
-    } catch (e) {}
-    window.location.href = 'pages/login.html?intent=order';
-  }
-
-  const catalogSearch = document.getElementById('catalogSearch');
-  const catalogWarehouse = document.getElementById('catalogWarehouse');
-  const catalogCategory = document.getElementById('catalogCategory');
-  if (catalogSearch) catalogSearch.addEventListener('input', renderCatalog);
-  if (catalogWarehouse) catalogWarehouse.addEventListener('change', renderCatalog);
-  if (catalogCategory) catalogCategory.addEventListener('change', renderCatalog);
-
-  updateSummaryStats();
-  renderCatalog();
-
-  function syncFilterOptions(products) {
     const catSelect = document.getElementById('catalogCategory');
     if (catSelect) {
-      const current = catSelect.value;
+      const currentCat = catSelect.value;
       const seen = new Set(['ALL']);
       const categories = [];
-      products.forEach(function (p) {
+      catalogProducts.forEach(function (p) {
         if (p.category && !seen.has(p.category)) {
           seen.add(p.category);
           categories.push(p.category);
@@ -199,11 +120,164 @@
         opt.textContent = cat;
         catSelect.appendChild(opt);
       });
-      if (seen.has(current)) catSelect.value = current;
+      if (seen.has(currentCat)) catSelect.value = currentCat;
     }
   }
 
-  // Check if an existing session token in localStorage is valid on the backend
+  function renderCatalog() {
+    const grid = document.getElementById('publicCatalogGrid');
+    const searchInput = document.getElementById('catalogSearch');
+    const warehouseSelect = document.getElementById('catalogWarehouse');
+    const categorySelect = document.getElementById('catalogCategory');
+    if (!grid) return;
+
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    const whFilter = warehouseSelect ? warehouseSelect.value : 'ALL';
+    const category = categorySelect ? categorySelect.value : 'ALL';
+
+    const filtered = catalogProducts.filter(function (p) {
+      const desc = getProductDescription(p).toLowerCase();
+      const matchesQuery = !query ||
+        String(p.name).toLowerCase().includes(query) ||
+        String(p.category).toLowerCase().includes(query) ||
+        desc.includes(query);
+      const matchesWh = whFilter === 'ALL' || String(p.warehouseId) === whFilter;
+      const matchesCat = category === 'ALL' || p.category === category;
+      return matchesQuery && matchesWh && matchesCat;
+    });
+
+    grid.innerHTML = '';
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div class="empty-state-box">No electronics products match your current filter.</div>';
+      return;
+    }
+
+    filtered.forEach(function (p) {
+      const wh = warehouseMap[p.warehouseId];
+      const whLabel = wh ? (wh.name + ' (' + wh.location + ')') : ('Warehouse ' + p.warehouseId);
+      const fallbackSvg = buildFallbackProductSvg(p.name, p.category);
+      const hasCustomImg = p.imageUrl && p.imageUrl.trim().length > 0;
+      const imgSrc = hasCustomImg ? p.imageUrl.trim() : fallbackSvg;
+
+      let stockHtml = '';
+      if (p.stockQty <= 0) {
+        stockHtml = '<span class="stock-out">Out of Stock</span>';
+      } else if (p.stockQty < 10) {
+        stockHtml = '<span class="stock-low">' + p.stockQty + ' units left</span>';
+      } else {
+        stockHtml = '<span class="stock-ok">' + p.stockQty + ' in stock</span>';
+      }
+
+      const card = document.createElement('article');
+      card.className = 'product-card';
+      card.innerHTML =
+        '<div class="product-card-media">' +
+          '<img src="' + escapeHtml(imgSrc) + '" alt="' + escapeHtml(p.name) + '" data-fallback="' + escapeHtml(fallbackSvg) + '">' +
+          '<span class="product-category-tag">' + escapeHtml(p.category) + '</span>' +
+        '</div>' +
+        '<div class="product-card-body">' +
+          '<h3 class="product-card-title">' + escapeHtml(p.name) + '</h3>' +
+          '<p class="product-card-desc">' + escapeHtml(getProductDescription(p)) + '</p>' +
+          '<div class="product-card-meta">' +
+            '<span class="hub-pill">' + escapeHtml(whLabel) + '</span>' +
+            stockHtml +
+          '</div>' +
+          '<div class="product-card-footer">' +
+            '<span class="product-price">&#8377;' + Number(p.price).toLocaleString('en-IN') + '</span>' +
+            '<button type="button" class="small green order-cta-btn" data-id="' + escapeHtml(p.id) + '" data-product="' + escapeHtml(p.name) + '"' + (p.stockQty <= 0 ? ' disabled style="background:#95a5a6; cursor:not-allowed;"' : '') + '>' +
+              (p.stockQty <= 0 ? 'Out of Stock' : 'Order') +
+            '</button>' +
+          '</div>' +
+        '</div>';
+
+      const imgEl = card.querySelector('img');
+      if (imgEl) {
+        if (!hasCustomImg) {
+          imgEl.style.objectFit = 'contain';
+          imgEl.style.padding = '18px';
+        }
+        imgEl.addEventListener('error', function () {
+          imgEl.src = imgEl.getAttribute('data-fallback');
+          imgEl.style.objectFit = 'contain';
+          imgEl.style.padding = '18px';
+        });
+      }
+
+      grid.appendChild(card);
+    });
+
+    grid.querySelectorAll('.order-cta-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        handleOrderClick(btn.getAttribute('data-id'), btn.getAttribute('data-product'));
+      });
+    });
+  }
+
+  function handleOrderClick(productId, productName) {
+    const msgEl = document.getElementById('catalogMsg');
+
+    if (authenticatedRole === 'customer') {
+      window.location.href = 'pages/order.html?productId=' + encodeURIComponent(productId);
+      return;
+    }
+
+    if (authenticatedRole && ROLE_DASHBOARDS[authenticatedRole]) {
+      if (msgEl) {
+        msgEl.innerHTML =
+          '<div class="err">You are currently signed in as <strong>' +
+          escapeHtml(authenticatedRole) +
+          '</strong>. Please sign out and sign in as a Customer to place orders.</div>';
+      }
+      return;
+    }
+
+    try {
+      sessionStorage.setItem('pendingOrderProductId', productId || '');
+      sessionStorage.setItem('pendingOrderProduct', productName || '');
+    } catch (e) {}
+    window.location.href = 'pages/login.html?intent=order';
+  }
+
+  const catalogSearch = document.getElementById('catalogSearch');
+  const catalogWarehouse = document.getElementById('catalogWarehouse');
+  const catalogCategory = document.getElementById('catalogCategory');
+  if (catalogSearch) catalogSearch.addEventListener('input', renderCatalog);
+  if (catalogWarehouse) catalogWarehouse.addEventListener('change', renderCatalog);
+  if (catalogCategory) catalogCategory.addEventListener('change', renderCatalog);
+
+  async function loadPublicCatalog() {
+    const grid = document.getElementById('publicCatalogGrid');
+    const msgEl = document.getElementById('catalogMsg');
+    if (grid) {
+      grid.innerHTML = '<div class="empty-state-box">Loading real-time warehouse inventory...</div>';
+    }
+
+    try {
+      const res = await fetch(API + '/public/catalog');
+      if (!res.ok) throw new Error('Failed to load catalog');
+      const data = await res.json();
+
+      catalogProducts = Array.isArray(data.products) ? data.products : [];
+      warehousesList = Array.isArray(data.warehouses) ? data.warehouses : [];
+      warehouseMap = {};
+      warehousesList.forEach(function (w) { warehouseMap[w.id] = w; });
+
+      syncFilterOptions();
+      updateSummaryStats();
+      renderWarehouseHubs();
+      renderCatalog();
+    } catch (err) {
+      if (msgEl) {
+        msgEl.innerHTML = '<div class="err">Unable to load live inventory. Please make sure the Java backend is running on http://localhost:8080.</div>';
+      }
+      if (grid) {
+        grid.innerHTML = '<div class="empty-state-box">Backend server is offline. Start the server to view real-time warehouse products.</div>';
+      }
+      renderWarehouseHubs();
+    }
+  }
+
   async function checkExistingSession() {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -242,7 +316,7 @@
       }
 
       if (catalogNotice && roleKey === 'customer') {
-        catalogNotice.innerHTML = 'Signed in as Customer &mdash; click <strong>Order</strong> to continue in your Customer Panel.';
+        catalogNotice.innerHTML = 'Signed in as Customer &mdash; click <strong>Order</strong> on any product card to proceed to checkout.';
       }
 
       if (logoutBtn) {
@@ -255,29 +329,15 @@
           authenticatedRole = null;
           if (banner) banner.style.display = 'none';
           if (catalogNotice) {
-            catalogNotice.innerHTML = 'Click <strong>Order</strong> to sign in and place an order.';
+            catalogNotice.innerHTML = 'Click <strong>Order</strong> to sign in and continue to checkout.';
           }
         });
       }
-
-      // Sync live warehouse stock from backend while authenticated
-      const prodRes = await fetch(API + '/products', {
-        method: 'GET',
-        headers: { Authorization: token }
-      });
-      if (prodRes.ok) {
-        const liveProducts = await prodRes.json();
-        if (Array.isArray(liveProducts) && liveProducts.length > 0) {
-          catalogProducts = liveProducts;
-          syncFilterOptions(liveProducts);
-          updateSummaryStats();
-          renderCatalog();
-        }
-      }
     } catch (e) {
-      // Backend offline or unreachable; public catalog remains usable
+      // Backend offline
     }
   }
 
+  loadPublicCatalog();
   checkExistingSession();
 })();

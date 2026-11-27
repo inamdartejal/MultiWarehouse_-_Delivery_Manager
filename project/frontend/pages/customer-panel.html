@@ -4,6 +4,204 @@
   <meta charset="UTF-8">
   <title>Customer Panel</title>
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .prod-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      display: flex;
+      flex-direction: column;
+    }
+    .prod-card:hover {
+      border-color: #2c3e50;
+    }
+    .prod-card-img {
+      height: 160px;
+      background: #f4f6f8;
+      border-bottom: 1px solid #e0e4e8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+    .prod-card-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cat-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: #2c3e50;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 3px 8px;
+    }
+    .prod-card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 8px;
+    }
+    .prod-card-title {
+      font-size: 16px;
+      color: #2c3e50;
+      margin: 0;
+    }
+    .prod-card-desc {
+      font-size: 13px;
+      color: #555;
+      flex: 1;
+    }
+    .prod-card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      padding-top: 6px;
+      border-top: 1px solid #eee;
+    }
+    .prod-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid #eee;
+    }
+    .hub-tag {
+      background: #eaf2f8;
+      color: #2c3e50;
+      border: 1px solid #b8d4e8;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    /* Interactive My Orders Section */
+    .order-stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .order-stat-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      padding: 12px 14px;
+    }
+    .order-stat-card strong {
+      display: block;
+      font-size: 20px;
+      color: #2c3e50;
+    }
+    .order-stat-card span {
+      font-size: 12px;
+      color: #555;
+    }
+    .order-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #ffffff;
+      border: 1px solid #ccc;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .filter-pill {
+      padding: 6px 12px;
+      background: #ecf0f1;
+      color: #2c3e50;
+      border: 1px solid #ccc;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .filter-pill.active {
+      background: #2c3e50;
+      color: #ffffff;
+      border-color: #2c3e50;
+    }
+    .order-cards-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .interactive-order-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      padding: 16px;
+    }
+    .interactive-order-card:hover {
+      border-color: #2c3e50;
+    }
+    .order-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eee;
+      margin-bottom: 12px;
+    }
+    .order-progress-track {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      margin: 12px 0;
+    }
+    .progress-step {
+      flex: 1;
+      text-align: center;
+      padding: 6px 4px;
+      font-size: 11px;
+      background: #f4f6f7;
+      color: #7f8c8d;
+      border-top: 3px solid #ccc;
+    }
+    .progress-step.done {
+      background: #eafaf1;
+      color: #1e8449;
+      border-top-color: #27ae60;
+      font-weight: bold;
+    }
+    .progress-step.current {
+      background: #eaf2f8;
+      color: #1f6391;
+      border-top-color: #2980b9;
+      font-weight: bold;
+    }
+    .order-details-drawer {
+      background: #f9f9f9;
+      border: 1px solid #ddd;
+      padding: 12px;
+      margin-top: 10px;
+      display: none;
+      font-size: 13px;
+    }
+    .order-details-drawer.open {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 8px 16px;
+    }
+  </style>
 </head>
 <body>
   <header>
@@ -12,58 +210,57 @@
   </header>
   <div class="container">
     <div class="tabs">
-      <button class="tab-btn active" onclick="showTab('browse', this)">Browse Products</button>
-      <button class="tab-btn" onclick="showTab('myorders', this)">My Orders</button>
+      <button class="tab-btn active" id="btnTabBrowse" onclick="showTab('browse', this)">Browse Products</button>
+      <button class="tab-btn" id="btnTabOrders" onclick="showTab('myorders', this)">My Orders</button>
     </div>
 
-    <!-- TAB 1: Browse Products -->
+    <!-- TAB 1: Browse Products (Card Format) -->
     <div id="tab-browse" class="tab-content active">
       <h2>Available Products</h2>
       <div id="browseMsg"></div>
-      <table>
-        <thead><tr><th>Name</th><th>Category</th><th>Price (₹)</th><th>Stock</th><th>Action</th></tr></thead>
-        <tbody id="productTable"></tbody>
-      </table>
-      <!-- Order Form (shown after clicking Order button) -->
-      <div id="orderForm" style="display:none;">
-        <form id="placeOrderForm">
-          <h3>Place Order for: <span id="selectedProduct"></span></h3>
-          <input type="hidden" id="selectedProductId">
-          <label>Quantity</label>
-          <input type="number" id="orderQty" min="1" value="1" required>
-          <label>Delivery Address</label>
-          <input type="text" id="deliveryAddr" placeholder="Enter full delivery address" required>
-          <label>Near Address / Landmark</label>
-          <input type="text" id="nearAddr" placeholder="e.g. Near City Mall, Opposite Metro Station">
-          <label>Mode of Payment</label>
-          <select id="paymentMode">
-            <option value="Cash on Delivery">Cash on Delivery</option>
-            <option value="UPI">UPI</option>
-            <option value="Card">Card</option>
-            <option value="Net Banking">Net Banking</option>
+      <div class="order-filter-bar">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; flex:1;">
+          <input type="text" id="prodSearch" placeholder="Search electronics..." style="max-width:260px; margin-bottom:0;">
+          <select id="prodCatFilter" style="max-width:190px; margin-bottom:0;">
+            <option value="ALL">All Categories</option>
           </select>
-          <button type="submit" class="green">Confirm Order</button>
-          <button type="button" onclick="document.getElementById('orderForm').style.display='none'">Cancel</button>
-        </form>
+        </div>
+        <span style="font-size:13px; color:#555;">Click Order on any card to open checkout page.</span>
       </div>
+      <div id="productCardsGrid" class="cards-grid"></div>
     </div>
 
-    <!-- TAB 2: My Orders -->
+    <!-- TAB 2: Interactive My Orders -->
     <div id="tab-myorders" class="tab-content">
       <h2>My Orders</h2>
-      <table>
-        <thead><tr><th>Order ID</th><th>Product</th><th>Qty</th><th>Status</th><th>Address</th><th>Date</th></tr></thead>
-        <tbody id="myOrdersTable"></tbody>
-      </table>
+      <div id="orderStatsBar" class="order-stats-bar"></div>
+      <div class="order-filter-bar">
+        <div class="filter-pills" id="orderFilterPills">
+          <button type="button" class="filter-pill active" data-filter="ALL">All</button>
+          <button type="button" class="filter-pill" data-filter="PENDING">Pending</button>
+          <button type="button" class="filter-pill" data-filter="PROCESSING">Processing / Dispatched</button>
+          <button type="button" class="filter-pill" data-filter="TRANSIT">Out for Delivery</button>
+          <button type="button" class="filter-pill" data-filter="DELIVERED">Delivered</button>
+        </div>
+        <input type="text" id="orderSearch" placeholder="Search by product or address..." style="max-width:250px; margin-bottom:0;">
+      </div>
+      <div id="myOrdersList" class="order-cards-list"></div>
     </div>
   </div>
 
+  <script src="../js/common.js"></script>
   <script>
+    const { escapeHtml, buildFallbackProductSvg: buildFallbackSvg, getProductDescription: getProductDesc, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
     const role = localStorage.getItem('role');
     if (!token || role !== 'customer') { window.location.href = 'login.html'; }
     document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Customer';
+
+    let allProducts = [];
+    let allWarehouses = {};
+    let myOrders = [];
+    let activeOrderFilter = 'ALL';
 
     function showTab(name, btn) {
       document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
@@ -75,68 +272,213 @@
     }
 
     function logout() {
-      fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
-      localStorage.clear();
-      window.location.href = 'login.html';
+      logoutUser(API, token, 'login.html');
     }
 
-    let allProducts = [];
+    function renderProductCards() {
+      const grid = document.getElementById('productCardsGrid');
+      const search = document.getElementById('prodSearch').value.trim().toLowerCase();
+      const cat = document.getElementById('prodCatFilter').value;
+
+      const filtered = allProducts.filter(p => {
+        const matchQ = !search || String(p.name).toLowerCase().includes(search) || String(p.category).toLowerCase().includes(search);
+        const matchC = cat === 'ALL' || p.category === cat;
+        return matchQ && matchC;
+      });
+
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div style="grid-column:1/-1; background:#fff; border:1px solid #ccc; padding:20px; text-align:center;">No products available.</div>';
+        return;
+      }
+
+      filtered.forEach(p => {
+        const wh = allWarehouses[p.warehouseId];
+        const whLabel = wh ? `${wh.name} (${wh.location})` : `Warehouse ${p.warehouseId}`;
+        const fallback = buildFallbackSvg(p.name);
+        const hasCustomImg = p.imageUrl && p.imageUrl.trim().length > 0;
+        const imgSrc = hasCustomImg ? p.imageUrl.trim() : fallback;
+
+        const card = document.createElement('div');
+        card.className = 'prod-card';
+        card.innerHTML = `
+          <div class="prod-card-img">
+            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.name)}">
+            <span class="cat-badge">${escapeHtml(p.category)}</span>
+          </div>
+          <div class="prod-card-body">
+            <h3 class="prod-card-title">${escapeHtml(p.name)}</h3>
+            <p class="prod-card-desc">${escapeHtml(getProductDesc(p))}</p>
+            <div class="prod-card-meta">
+              <span class="hub-tag">${escapeHtml(whLabel)}</span>
+              <span style="font-weight:bold; color:${p.stockQty > 0 ? '#27ae60' : '#c0392b'};">${p.stockQty > 0 ? p.stockQty + ' in stock' : 'Out of stock'}</span>
+            </div>
+            <div class="prod-card-footer">
+              <strong style="font-size:17px; color:#2c3e50;">&#8377;${Number(p.price).toLocaleString('en-IN')}</strong>
+              <button class="small green" ${p.stockQty <= 0 ? 'disabled style="background:#95a5a6; cursor:not-allowed;"' : ''} onclick="goToOrderPage(${p.id})">${p.stockQty <= 0 ? 'Out of Stock' : 'Order'}</button>
+            </div>
+          </div>
+        `;
+        const imgEl = card.querySelector('img');
+        if (!hasCustomImg) {
+          imgEl.style.objectFit = 'contain';
+          imgEl.style.padding = '16px';
+        }
+        imgEl.onerror = () => {
+          imgEl.src = fallback;
+          imgEl.style.objectFit = 'contain';
+          imgEl.style.padding = '16px';
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function goToOrderPage(productId) {
+      window.location.href = 'order.html?productId=' + encodeURIComponent(productId);
+    }
 
     async function loadProducts() {
       try {
-        const res = await fetch(API + '/products', { headers: { 'Authorization': token } });
-        allProducts = await res.json();
-        const tbody = document.getElementById('productTable');
-        tbody.innerHTML = '';
-        if (allProducts.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5">No products available.</td></tr>';
-          return;
-        }
-        allProducts.forEach(p => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${p.name}</td><td>${p.category}</td><td>₹${p.price}</td><td>${p.stockQty}</td>
-            <td><button class="small green" onclick="startOrder(${p.id}, '${p.name.replace(/'/g, "\\'")}')">Order</button></td>`;
-          tbody.appendChild(tr);
+        const [pRes, wRes] = await Promise.all([
+          fetch(API + '/products', { headers: { 'Authorization': token } }),
+          fetch(API + '/warehouses', { headers: { 'Authorization': token } })
+        ]);
+        allProducts = await pRes.json();
+        const whs = wRes.ok ? await wRes.json() : [];
+        allWarehouses = {};
+        if (Array.isArray(whs)) whs.forEach(w => { allWarehouses[w.id] = w; });
+
+        const catSelect = document.getElementById('prodCatFilter');
+        const prev = catSelect.value;
+        const cats = Array.from(new Set(allProducts.map(p => p.category).filter(Boolean)));
+        catSelect.innerHTML = '<option value="ALL">All Categories</option>';
+        cats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = c;
+          catSelect.appendChild(opt);
         });
+        if (cats.includes(prev)) catSelect.value = prev;
+
+        renderProductCards();
       } catch (err) {
         document.getElementById('browseMsg').innerHTML = '<div class="err">Failed to load products.</div>';
       }
     }
 
-    function startOrder(productId, productName) {
-      document.getElementById('selectedProductId').value = productId;
-      document.getElementById('selectedProduct').textContent = productName;
-      document.getElementById('orderForm').style.display = 'block';
-      document.getElementById('orderForm').scrollIntoView();
+    document.getElementById('prodSearch').addEventListener('input', renderProductCards);
+    document.getElementById('prodCatFilter').addEventListener('change', renderProductCards);
+
+    function getOrderStepIndex(status) {
+      const s = String(status || '').toUpperCase();
+      if (s === 'PENDING') return 0;
+      if (s === 'ASSIGNED' || s === 'PACKED') return 1;
+      if (s === 'DISPATCHED' || s === 'DELIVERY_REQUESTED') return 2;
+      if (s === 'OUT_FOR_DELIVERY' || s === 'IN_TRANSIT') return 3;
+      if (s === 'DELIVERED') return 4;
+      return 0;
     }
 
-    document.getElementById('placeOrderForm').addEventListener('submit', async function(e) {
-      e.preventDefault();
-      const productId = parseInt(document.getElementById('selectedProductId').value);
-      const quantity = parseInt(document.getElementById('orderQty').value);
-      const deliveryAddress = document.getElementById('deliveryAddr').value;
-      const nearAddress = document.getElementById('nearAddr').value.trim();
-      const paymentMode = document.getElementById('paymentMode').value;
-      try {
-        const res = await fetch(API + '/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': token },
-          body: JSON.stringify({ productId, quantity, deliveryAddress, nearAddress, paymentMode })
+    function matchesOrderFilter(status, filter) {
+      const s = String(status || '').toUpperCase();
+      if (filter === 'ALL') return true;
+      if (filter === 'PENDING') return s === 'PENDING';
+      if (filter === 'PROCESSING') return s === 'ASSIGNED' || s === 'PACKED' || s === 'DISPATCHED' || s === 'DELIVERY_REQUESTED';
+      if (filter === 'TRANSIT') return s === 'OUT_FOR_DELIVERY' || s === 'IN_TRANSIT';
+      if (filter === 'DELIVERED') return s === 'DELIVERED';
+      return true;
+    }
+
+    function renderMyOrders() {
+      const statsEl = document.getElementById('orderStatsBar');
+      const listEl = document.getElementById('myOrdersList');
+      const search = document.getElementById('orderSearch').value.trim().toLowerCase();
+
+      const pendingCount = myOrders.filter(o => o.status === 'PENDING').length;
+      const procCount = myOrders.filter(o => matchesOrderFilter(o.status, 'PROCESSING')).length;
+      const transitCount = myOrders.filter(o => matchesOrderFilter(o.status, 'TRANSIT')).length;
+      const delivCount = myOrders.filter(o => o.status === 'DELIVERED').length;
+
+      statsEl.innerHTML = `
+        <div class="order-stat-card"><strong>${myOrders.length}</strong><span>Total Orders</span></div>
+        <div class="order-stat-card"><strong>${pendingCount}</strong><span>Pending</span></div>
+        <div class="order-stat-card"><strong>${procCount + transitCount}</strong><span>In Progress / Transit</span></div>
+        <div class="order-stat-card"><strong>${delivCount}</strong><span>Delivered</span></div>
+      `;
+
+      const filtered = myOrders
+        .slice()
+        .sort((a, b) => b.id - a.id)
+        .filter(o => {
+          if (!matchesOrderFilter(o.status, activeOrderFilter)) return false;
+          if (!search) return true;
+          const prod = allProducts.find(p => p.id === o.productId);
+          const pname = (o.productName || (prod ? prod.name : '')).toLowerCase();
+          return pname.includes(search) || String(o.deliveryAddress || '').toLowerCase().includes(search);
         });
-        const data = await res.json();
-        if (res.ok) {
-          document.getElementById('browseMsg').innerHTML = '<div class="msg">Order placed successfully! Order ID: ' + data.id + '</div>';
-          document.getElementById('orderForm').style.display = 'none';
-          document.getElementById('deliveryAddr').value = '';
-          document.getElementById('nearAddr').value = '';
-          loadProducts();
-        } else {
-          document.getElementById('browseMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to place order') + '</div>';
-        }
-      } catch (err) {
-        document.getElementById('browseMsg').innerHTML = '<div class="err">Server connection error.</div>';
+
+      listEl.innerHTML = '';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div style="background:#fff; border:1px solid #ccc; padding:20px; text-align:center;">No orders found for this selection.</div>';
+        return;
       }
+
+      const steps = ['Order Placed', 'Assigned', 'Dispatched', 'Out for Delivery', 'Delivered'];
+
+      filtered.forEach(o => {
+        const prod = allProducts.find(p => p.id === o.productId);
+        const prodName = o.productName || (prod ? prod.name : 'Product ' + o.productId);
+        const total = o.totalAmount || ((prod ? prod.price : 0) * o.quantity);
+        const stepIdx = getOrderStepIndex(o.status);
+
+        const stepsHtml = steps.map((label, idx) => {
+          let cls = 'progress-step';
+          if (idx < stepIdx || (idx === 4 && o.status === 'DELIVERED')) cls += ' done';
+          else if (idx === stepIdx) cls += ' current';
+          return `<div class="${cls}">${label}</div>`;
+        }).join('');
+
+        const card = document.createElement('div');
+        card.className = 'interactive-order-card';
+        card.innerHTML = `
+          <div class="order-card-top">
+            <div>
+              <strong style="font-size:15px; color:#2c3e50;">Order ${o.id} &mdash; ${escapeHtml(prodName)}</strong>
+              <div style="font-size:12px; color:#555;">Placed: ${escapeHtml(o.createdAt || 'Recorded')} &bull; Qty: ${o.quantity} &bull; Total: <strong>&#8377;${Number(total).toLocaleString('en-IN')}</strong></div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="status-${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+              <button type="button" class="small" onclick="toggleOrderDrawer(${o.id}, this)">View Details</button>
+            </div>
+          </div>
+          <div class="order-progress-track">${stepsHtml}</div>
+          <div id="orderDrawer-${o.id}" class="order-details-drawer">
+            <div><strong>Delivery Address:</strong><br>${escapeHtml(o.deliveryAddress || '-')}</div>
+            <div><strong>Near Landmark:</strong><br>${escapeHtml(o.nearAddress || '-')}</div>
+            <div><strong>Contact Mobile:</strong><br>${escapeHtml(o.resolvedPhone || o.contactPhone || '-')}</div>
+            <div><strong>Payment Mode:</strong><br>${escapeHtml(o.paymentMode || 'Cash on Delivery')}</div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    function toggleOrderDrawer(orderId, btn) {
+      const drawer = document.getElementById('orderDrawer-' + orderId);
+      if (!drawer) return;
+      const isOpen = drawer.classList.toggle('open');
+      btn.textContent = isOpen ? 'Hide Details' : 'View Details';
+    }
+
+    document.querySelectorAll('#orderFilterPills .filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#orderFilterPills .filter-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeOrderFilter = btn.getAttribute('data-filter');
+        renderMyOrders();
+      });
     });
+    document.getElementById('orderSearch').addEventListener('input', renderMyOrders);
 
     async function loadMyOrders() {
       try {
@@ -145,24 +487,19 @@
           allProducts = await pRes.json();
         }
         const res = await fetch(API + '/orders', { headers: { 'Authorization': token } });
-        const orders = await res.json();
-        const tbody = document.getElementById('myOrdersTable');
-        tbody.innerHTML = '';
-        if (orders.length === 0) { tbody.innerHTML = '<tr><td colspan="6">No orders yet.</td></tr>'; return; }
-        orders.forEach(o => {
-          const prod = allProducts.find(p => p.id === o.productId);
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${o.id}</td><td>${prod ? prod.name : 'Product #'+o.productId}</td>
-            <td>${o.quantity}</td><td class="status-${o.status}">${o.status}</td>
-            <td>${o.deliveryAddress}</td><td>${o.createdAt}</td>`;
-          tbody.appendChild(tr);
-        });
+        myOrders = await res.json();
+        renderMyOrders();
       } catch (err) {
         console.error(err);
       }
     }
 
-    loadProducts();
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('tab') === 'myorders') {
+      showTab('myorders', document.getElementById('btnTabOrders'));
+    } else {
+      loadProducts();
+    }
   </script>
 </body>
 </html>

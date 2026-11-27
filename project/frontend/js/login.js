@@ -35,6 +35,7 @@
   const regForm = document.getElementById('registerForm');
   const regNameInput = document.getElementById('regName');
   const regEmailInput = document.getElementById('regEmail');
+  const regPhoneInput = document.getElementById('regPhone');
   const regPasswordInput = document.getElementById('regPassword');
   const regConfirmInput = document.getElementById('regConfirmPassword');
   const toggleRegPasswordBtn = document.getElementById('toggleRegPasswordBtn');
@@ -43,12 +44,12 @@
   const registerBtnText = document.getElementById('registerBtnText');
   const regNameError = document.getElementById('regNameError');
   const regEmailError = document.getElementById('regEmailError');
+  const regPhoneError = document.getElementById('regPhoneError');
   const regPasswordError = document.getElementById('regPasswordError');
   const regConfirmError = document.getElementById('regConfirmError');
 
   let isSubmitting = false;
 
-  // Show friendly notice if visitor clicked "Order" on the landing page catalog
   const params = new URLSearchParams(window.location.search);
   if (params.get('intent') === 'order' && orderIntentNotice) {
     let itemName = '';
@@ -68,6 +69,7 @@
     localStorage.removeItem('userName');
     localStorage.removeItem('userEmail');
     localStorage.removeItem('warehouseId');
+    localStorage.removeItem('userPhone');
   }
 
   function showMessage(type, text) {
@@ -172,6 +174,7 @@
   function validateRegisterInputs() {
     const name = regNameInput.value.trim();
     const email = regEmailInput.value.trim();
+    const phone = regPhoneInput.value.trim();
     const password = regPasswordInput.value;
     const confirm = regConfirmInput.value;
     let valid = true;
@@ -198,6 +201,20 @@
       valid = false;
     } else {
       setFieldError(regEmailInput, regEmailError, '');
+    }
+
+    const digits = phone.replace(/[^0-9]/g, '');
+    if (!phone) {
+      setFieldError(regPhoneInput, regPhoneError, 'Please enter your mobile number.');
+      valid = false;
+    } else if (digits.length < 10) {
+      setFieldError(regPhoneInput, regPhoneError, 'Enter a valid mobile number (at least 10 digits).');
+      valid = false;
+    } else if (phone.includes(',')) {
+      setFieldError(regPhoneInput, regPhoneError, 'Mobile number cannot contain commas.');
+      valid = false;
+    } else {
+      setFieldError(regPhoneInput, regPhoneError, '');
     }
 
     if (!password || password.length < 4) {
@@ -232,11 +249,20 @@
     localStorage.setItem('userId', data.userId);
     localStorage.setItem('userName', data.name);
     localStorage.setItem('userEmail', data.email || fallbackEmail);
-    localStorage.setItem('warehouseId', data.warehouseId || 1);
+    localStorage.setItem('warehouseId', data.warehouseId !== undefined ? data.warehouseId : 0);
+    localStorage.setItem('userPhone', data.phone || '');
 
+    let pendingProdId = '';
     try {
+      pendingProdId = sessionStorage.getItem('pendingOrderProductId') || '';
+      sessionStorage.removeItem('pendingOrderProductId');
       sessionStorage.removeItem('pendingOrderProduct');
     } catch (storageErr) {}
+
+    if (roleKey === 'customer' && pendingProdId) {
+      window.location.href = 'order.html?productId=' + encodeURIComponent(pendingProdId);
+      return true;
+    }
 
     window.location.href = targetPage;
     return true;
@@ -262,6 +288,9 @@
   regEmailInput.addEventListener('input', function () {
     if (regEmailError.textContent) setFieldError(regEmailInput, regEmailError, '');
   });
+  regPhoneInput.addEventListener('input', function () {
+    if (regPhoneError.textContent) setFieldError(regPhoneInput, regPhoneError, '');
+  });
   regPasswordInput.addEventListener('input', function () {
     if (regPasswordError.textContent) setFieldError(regPasswordInput, regPasswordError, '');
   });
@@ -286,7 +315,7 @@
     toggleRegPasswordBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
   });
 
-  // Example credential quick-fill buttons (switches to Sign In tab & populates inputs)
+  // Example credential quick-fill buttons
   document.querySelectorAll('.fill-demo-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       switchAuthMode('login');
@@ -325,11 +354,12 @@
         if (user.id) localStorage.setItem('userId', user.id);
         if (user.name) localStorage.setItem('userName', user.name);
         if (user.email) localStorage.setItem('userEmail', user.email);
-        if (user.warehouseId) localStorage.setItem('warehouseId', user.warehouseId);
+        if (user.warehouseId !== undefined) localStorage.setItem('warehouseId', user.warehouseId);
+        if (user.phone !== undefined) localStorage.setItem('userPhone', user.phone);
         window.location.href = target;
       }
     } catch (err) {
-      // Backend offline; keep login form accessible
+      // Backend offline
     }
   }
 
@@ -395,6 +425,7 @@
 
     const name = regNameInput.value.trim();
     const email = regEmailInput.value.trim();
+    const phone = regPhoneInput.value.trim();
     const password = regPasswordInput.value;
 
     setRegisterLoading(true);
@@ -403,7 +434,7 @@
       const res = await fetch(API + '/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name, email: email, password: password })
+        body: JSON.stringify({ name: name, email: email, phone: phone, password: password })
       });
 
       let data = {};

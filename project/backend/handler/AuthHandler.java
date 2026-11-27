@@ -60,17 +60,23 @@ public class AuthHandler implements HttpHandler {
         String name = BaseHandler.extract(body, "name").trim();
         String email = BaseHandler.extract(body, "email").trim();
         String password = BaseHandler.extract(body, "password").trim();
+        String phone = BaseHandler.extract(body, "phone").trim();
 
-        if (name.isEmpty() || email.isEmpty() || password.isEmpty()) {
-            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Name, email, and password are required\"}");
+        if (name.isEmpty() || email.isEmpty() || password.isEmpty() || phone.isEmpty()) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Name, email, mobile number, and password are required\"}");
             return;
         }
-        if (name.contains(",") || email.contains(",") || password.contains(",")) {
+        if (name.contains(",") || email.contains(",") || password.contains(",") || phone.contains(",")) {
             BaseHandler.sendResponse(ex, 400, "{\"error\":\"Commas are not allowed in registration fields\"}");
             return;
         }
         if (!email.contains("@") || !email.contains(".")) {
             BaseHandler.sendResponse(ex, 400, "{\"error\":\"Please provide a valid email address\"}");
+            return;
+        }
+        String digitsOnly = phone.replaceAll("[^0-9]", "");
+        if (digitsOnly.length() < 10) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Please provide a valid mobile number (at least 10 digits)\"}");
             return;
         }
         if (password.length() < 4) {
@@ -86,7 +92,7 @@ public class AuthHandler implements HttpHandler {
         }
 
         // Public self-registration always creates a customer account
-        User newUser = new User(DataStore.nextUserId++, name, email, password, "customer", 1);
+        User newUser = new User(DataStore.nextUserId++, name, email, password, "customer", 1, phone);
         DataStore.users.add(newUser);
         DataStore.userMap.put(newUser.id, newUser);
         DataStore.saveUsers();
@@ -99,7 +105,8 @@ public class AuthHandler implements HttpHandler {
     private static String buildAuthJSON(String token, User u) {
         return "{\"token\":\"" + escape(token) + "\",\"userId\":" + u.id
             + ",\"name\":\"" + escape(u.name) + "\",\"email\":\"" + escape(u.email)
-            + "\",\"role\":\"" + escape(u.role) + "\",\"warehouseId\":" + u.warehouseId + "}";
+            + "\",\"role\":\"" + escape(u.role) + "\",\"warehouseId\":" + u.warehouseId
+            + ",\"phone\":\"" + escape(u.phone) + "\"}";
     }
 
     private static String escape(String s) {

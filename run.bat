@@ -38,7 +38,7 @@ exit /b 1
 :COMPILE
 if not exist out mkdir out
 echo Compiling Java backend with JDK 21...
-javac -d out Main.java DataStore.java model\User.java model\Warehouse.java model\Product.java model\Order.java model\Task.java model\Delivery.java model\DeliveryProfile.java handler\BaseHandler.java handler\AuthHandler.java handler\ProductHandler.java handler\WarehouseHandler.java handler\OrderHandler.java handler\TaskHandler.java handler\DeliveryHandler.java handler\AdminHandler.java handler\ProfileHandler.java
+javac -d out Main.java DataStore.java model\User.java model\Warehouse.java model\Product.java model\Order.java model\Task.java model\Delivery.java handler\BaseHandler.java handler\AuthHandler.java handler\ProductHandler.java handler\WarehouseHandler.java handler\OrderHandler.java handler\TaskHandler.java handler\DeliveryHandler.java handler\AdminHandler.java
 if %errorlevel% neq 0 (
     echo Compilation failed!
     pause

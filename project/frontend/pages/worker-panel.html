@@ -4,6 +4,35 @@
   <meta charset="UTF-8">
   <title>Worker Panel</title>
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .worker-section-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      padding: 16px;
+      margin-bottom: 22px;
+    }
+    .worker-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eee;
+    }
+    .worker-section-header h3 {
+      margin: 0;
+      color: #2c3e50;
+    }
+    .count-badge {
+      background: #2c3e50;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 3px 10px;
+    }
+    .count-badge.green { background: #27ae60; }
+    .count-badge.red { background: #c0392b; }
+  </style>
 </head>
 <body>
   <header>
@@ -11,24 +40,71 @@
     <span>Welcome, <strong id="userName"></strong> &nbsp;|&nbsp; <button class="logout-btn" onclick="logout()">Logout</button></span>
   </header>
   <div class="container">
-    <h2>My Assigned Orders</h2>
+    <h2>My Warehouse Orders</h2>
     <div id="workerMsg"></div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Task ID</th>
-          <th>Order ID</th>
-          <th>Current Status</th>
-          <th>Notes</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody id="workerTasksTable"></tbody>
-    </table>
+    <!-- Section 1: Current / Active Orders given by Manager -->
+    <div class="worker-section-card">
+      <div class="worker-section-header">
+        <h3>Current Orders (Assigned / In Progress)</h3>
+        <span class="count-badge" id="currentCount">0</span>
+      </div>
+      <table style="margin-bottom:0;">
+        <thead>
+          <tr>
+            <th>Task ID</th>
+            <th>Order ID</th>
+            <th>Current Status</th>
+            <th>Notes</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="currentTasksTable"></tbody>
+      </table>
+    </div>
+
+    <!-- Section 2: Completed Orders (DONE) -->
+    <div class="worker-section-card">
+      <div class="worker-section-header">
+        <h3>Completed Orders (Done)</h3>
+        <span class="count-badge green" id="doneCount">0</span>
+      </div>
+      <table style="margin-bottom:0;">
+        <thead>
+          <tr>
+            <th>Task ID</th>
+            <th>Order ID</th>
+            <th>Status</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody id="doneTasksTable"></tbody>
+      </table>
+    </div>
+
+    <!-- Section 3: Rejected Orders -->
+    <div class="worker-section-card">
+      <div class="worker-section-header">
+        <h3>Rejected Orders</h3>
+        <span class="count-badge red" id="rejectedCount">0</span>
+      </div>
+      <table style="margin-bottom:0;">
+        <thead>
+          <tr>
+            <th>Task ID</th>
+            <th>Order ID</th>
+            <th>Status</th>
+            <th>Rejection Reason</th>
+          </tr>
+        </thead>
+        <tbody id="rejectedTasksTable"></tbody>
+      </table>
+    </div>
   </div>
 
+  <script src="../js/common.js"></script>
   <script>
+    const { escapeHtml, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
     const role = localStorage.getItem('role');
@@ -38,46 +114,76 @@
     document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Worker';
 
     function logout() {
-      fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
-      localStorage.clear();
-      window.location.href = 'login.html';
+      logoutUser(API, token, 'login.html');
     }
 
     async function loadTasks() {
       try {
         const res = await fetch(API + '/tasks', { headers: { Authorization: token } });
         const tasks = await res.json();
-        const tbody = document.getElementById('workerTasksTable');
-        tbody.innerHTML = '';
 
-        if (!tasks || tasks.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5">No orders assigned to you right now.</td></tr>';
-          return;
+        const currentTasks = tasks.filter(t => t.status === 'PENDING' || t.status === 'IN_PROGRESS').sort((a, b) => b.id - a.id);
+        const doneTasks = tasks.filter(t => t.status === 'DONE').sort((a, b) => b.id - a.id);
+        const rejectedTasks = tasks.filter(t => t.status === 'REJECTED').sort((a, b) => b.id - a.id);
+
+        document.getElementById('currentCount').textContent = currentTasks.length;
+        document.getElementById('doneCount').textContent = doneTasks.length;
+        document.getElementById('rejectedCount').textContent = rejectedTasks.length;
+
+        const currentTbody = document.getElementById('currentTasksTable');
+        currentTbody.innerHTML = '';
+        if (currentTasks.length === 0) {
+          currentTbody.innerHTML = '<tr><td colspan="5">No current orders assigned to you right now.</td></tr>';
+        } else {
+          currentTasks.forEach(t => {
+            let actionBtn = '';
+            if (t.status === 'PENDING') {
+              actionBtn = `
+                <button class="small" onclick="updateTaskStatus(${t.id}, 'IN_PROGRESS')">Start Order</button>
+                <button class="small red" onclick="rejectTask(${t.id})">Reject</button>
+              `;
+            } else {
+              actionBtn = `
+                <button class="small green" onclick="updateTaskStatus(${t.id}, 'DONE')">Complete Order (Dispatch)</button>
+                <button class="small" onclick="addNote(${t.id})">Add Note</button>
+              `;
+            }
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>Task ${t.id}</td><td>Order ${t.orderId}</td>
+              <td class="status-${escapeHtml(t.status)}">${escapeHtml(t.status)}</td>
+              <td>${escapeHtml(t.notes || '-')}</td>
+              <td>${actionBtn}</td>`;
+            currentTbody.appendChild(tr);
+          });
         }
 
-        tasks.forEach(t => {
-          const tr = document.createElement('tr');
-          let actionBtn = '';
-          if (t.status === 'PENDING') {
-            actionBtn = `
-              <button class="small" onclick="updateTaskStatus(${t.id}, 'IN_PROGRESS')">Start Order</button>
-              <button class="small red" onclick="rejectTask(${t.id})">Reject</button>
-            `;
-          } else if (t.status === 'IN_PROGRESS') {
-            actionBtn = `
-              <button class="small green" onclick="updateTaskStatus(${t.id}, 'DONE')">Complete Order (Dispatch)</button>
-              <button class="small" onclick="addNote(${t.id})">Add Note</button>
-            `;
-          } else {
-            actionBtn = `<em>${t.status}</em>`;
-          }
+        const doneTbody = document.getElementById('doneTasksTable');
+        doneTbody.innerHTML = '';
+        if (doneTasks.length === 0) {
+          doneTbody.innerHTML = '<tr><td colspan="4">No completed orders yet.</td></tr>';
+        } else {
+          doneTasks.forEach(t => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>Task ${t.id}</td><td>Order ${t.orderId}</td>
+              <td class="status-DONE">${escapeHtml(t.status)}</td>
+              <td>${escapeHtml(t.notes || '-')}</td>`;
+            doneTbody.appendChild(tr);
+          });
+        }
 
-          tr.innerHTML = `<td>#${t.id}</td><td>Order #${t.orderId}</td>
-            <td class="status-${t.status}">${t.status}</td>
-            <td>${t.notes || '-'}</td>
-            <td>${actionBtn}</td>`;
-          tbody.appendChild(tr);
-        });
+        const rejectedTbody = document.getElementById('rejectedTasksTable');
+        rejectedTbody.innerHTML = '';
+        if (rejectedTasks.length === 0) {
+          rejectedTbody.innerHTML = '<tr><td colspan="4">No rejected orders.</td></tr>';
+        } else {
+          rejectedTasks.forEach(t => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>Task ${t.id}</td><td>Order ${t.orderId}</td>
+              <td class="status-REJECTED">${escapeHtml(t.status)}</td>
+              <td>${escapeHtml(t.notes || '-')}</td>`;
+            rejectedTbody.appendChild(tr);
+          });
+        }
       } catch (err) {
         document.getElementById('workerMsg').innerHTML = '<div class="err">Failed to load tasks.</div>';
       }
@@ -92,7 +198,7 @@
         });
         const data = await res.json();
         if (res.ok) {
-          document.getElementById('workerMsg').innerHTML = `<div class="msg">Task #${taskId} updated to ${newStatus}!</div>`;
+          document.getElementById('workerMsg').innerHTML = `<div class="msg">Task ${taskId} updated to ${newStatus}!</div>`;
           loadTasks();
         } else {
           document.getElementById('workerMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update task') + '</div>';

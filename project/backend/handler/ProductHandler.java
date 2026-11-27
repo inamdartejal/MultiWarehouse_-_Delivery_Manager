@@ -14,6 +14,12 @@ public class ProductHandler implements HttpHandler {
 
         String path = ex.getRequestURI().getPath();
         String method = ex.getRequestMethod().toUpperCase();
+
+        if (path.endsWith("/public/catalog") && method.equals("GET")) {
+            handlePublicCatalog(ex);
+            return;
+        }
+
         String token = BaseHandler.getToken(ex);
         User user = DataStore.getUserFromToken(token);
 
@@ -35,6 +41,33 @@ public class ProductHandler implements HttpHandler {
         } catch (Exception e) {
             BaseHandler.sendResponse(ex, 500, "{\"error\":\"Server error: " + e.getMessage() + "\"}");
         }
+    }
+
+    private void handlePublicCatalog(HttpExchange ex) throws IOException {
+        StringBuilder prodSb = new StringBuilder("[");
+        for (int i = 0; i < DataStore.products.size(); i++) {
+            if (i > 0) prodSb.append(",");
+            prodSb.append(DataStore.products.get(i).toJSON());
+        }
+        prodSb.append("]");
+
+        StringBuilder whSb = new StringBuilder("[");
+        for (int i = 0; i < DataStore.warehouses.size(); i++) {
+            model.Warehouse w = DataStore.warehouses.get(i);
+            if (i > 0) whSb.append(",");
+            whSb.append("{\"id\":").append(w.id)
+                .append(",\"name\":\"").append(escapeJSON(w.name)).append("\"")
+                .append(",\"location\":\"").append(escapeJSON(w.location)).append("\"}");
+        }
+        whSb.append("]");
+
+        String json = "{\"products\":" + prodSb.toString() + ",\"warehouses\":" + whSb.toString() + "}";
+        BaseHandler.sendResponse(ex, 200, json);
+    }
+
+    private static String escapeJSON(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
     }
 
     private void handleGetProducts(HttpExchange ex) throws IOException {
@@ -59,13 +92,15 @@ public class ProductHandler implements HttpHandler {
         int stockQty = 0; // New products start at 0 stock until warehouse manager receives inventory
         int warehouseId = BaseHandler.extractInt(body, "warehouseId", 1);
         String category = BaseHandler.extract(body, "category").trim();
+        String imageUrl = BaseHandler.extract(body, "imageUrl").trim();
+        String description = BaseHandler.extract(body, "description").trim();
 
         if (name.isEmpty()) {
             BaseHandler.sendResponse(ex, 400, "{\"error\":\"Product name is required\"}");
             return;
         }
 
-        Product p = new Product(DataStore.nextProductId++, name, price, stockQty, warehouseId, category);
+        Product p = new Product(DataStore.nextProductId++, name, price, stockQty, warehouseId, category, imageUrl, description);
         DataStore.products.add(p);
         DataStore.productMap.put(p.id, p);
         DataStore.saveProducts();
@@ -93,8 +128,8 @@ public class ProductHandler implements HttpHandler {
         if (isManager) {
             if (p.warehouseId != user.warehouseId) {
                 BaseHandler.sendResponse(ex, 403,
-                    "{\"error\":\"Forbidden: You can only update stock for products in your assigned warehouse (#"
-                    + user.warehouseId + ")\"}");
+                    "{\"error\":\"Forbidden: You can only update stock for products in your assigned warehouse "
+                    + user.warehouseId + "\"}");
                 return;
             }
 
@@ -144,6 +179,13 @@ public class ProductHandler implements HttpHandler {
         String whStr = BaseHandler.extract(body, "warehouseId");
         if (!whStr.isEmpty()) {
             try { p.warehouseId = Integer.parseInt(whStr); } catch (Exception ignored) {}
+        }
+
+        if (body.contains("\"imageUrl\"")) {
+            p.imageUrl = BaseHandler.extract(body, "imageUrl").trim();
+        }
+        if (body.contains("\"description\"")) {
+            p.description = BaseHandler.extract(body, "description").trim();
         }
 
         DataStore.saveProducts();

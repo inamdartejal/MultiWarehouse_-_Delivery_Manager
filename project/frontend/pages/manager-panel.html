@@ -4,6 +4,36 @@
   <meta charset="UTF-8">
   <title>Manager Panel</title>
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .inv-section-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      padding: 16px;
+      margin-bottom: 22px;
+    }
+    .inv-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eee;
+    }
+    .inv-section-header h3 {
+      margin: 0;
+      color: #2c3e50;
+    }
+    .scope-pill {
+      background: #27ae60;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 3px 10px;
+    }
+    .scope-pill.readonly {
+      background: #7f8c8d;
+    }
+  </style>
 </head>
 <body>
   <header>
@@ -18,28 +48,36 @@
       <button class="tab-btn" onclick="showTab('delivery', this)">Assign Delivery</button>
     </div>
 
-    <!-- TAB 1: Inventory -->
+    <!-- TAB 1: Inventory (Own Warehouse Separate from Other Warehouses) -->
     <div id="tab-inventory" class="tab-content active">
       <h2>Warehouse Inventory</h2>
-      <p id="whScopeInfo" style="font-size:13px; color:#555; margin-bottom:12px;"></p>
+      <p id="whScopeInfo" style="font-size:13px; color:#555; margin-bottom:14px;"></p>
       <div id="invMsg"></div>
-      <table>
-        <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price (₹)</th><th>Stock Qty</th><th>Warehouse ID</th><th>Action</th></tr></thead>
-        <tbody id="inventoryTable"></tbody>
-      </table>
 
-      <!-- Receive Stock Form (Manager can only add received quantity for products in their warehouse) -->
+      <!-- Own Warehouse Inventory -->
+      <div class="inv-section-card">
+        <div class="inv-section-header">
+          <h3 id="ownWhTitle">My Warehouse Inventory</h3>
+          <span class="scope-pill">Can Add Received Stock</span>
+        </div>
+        <table style="margin-bottom:0;">
+          <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price (&#8377;)</th><th>Stock Qty</th><th>Action</th></tr></thead>
+          <tbody id="ownInventoryTable"></tbody>
+        </table>
+      </div>
+
+      <!-- Receive Stock Form -->
       <form id="editProductForm" style="display:none;">
-        <h3>Add Received Stock — Product #<span id="editPidDisplay"></span></h3>
+        <h3>Add Received Stock &mdash; Product <span id="editPidDisplay"></span></h3>
         <input type="hidden" id="editPid">
         <label>Product Name</label>
         <input type="text" id="editName" readonly style="background:#f5f5f5;">
         <label>Category</label>
         <input type="text" id="editCategory" readonly style="background:#f5f5f5;">
-        <label>Price (₹)</label>
+        <label>Price (&#8377;)</label>
         <input type="number" id="editPrice" step="0.01" readonly style="background:#f5f5f5;">
-        <label>Warehouse ID</label>
-        <input type="number" id="editWh" readonly style="background:#f5f5f5;">
+        <label>Warehouse</label>
+        <input type="text" id="editWh" readonly style="background:#f5f5f5;">
         <label>Current Stock Quantity</label>
         <input type="number" id="editCurrentStock" readonly style="background:#f5f5f5;">
         <label>Received Quantity to Add</label>
@@ -47,6 +85,18 @@
         <button type="submit" class="green">Add Received Stock</button>
         <button type="button" onclick="document.getElementById('editProductForm').style.display='none'">Cancel</button>
       </form>
+
+      <!-- Other Warehouses Inventory (Separate Read-Only Section) -->
+      <div class="inv-section-card">
+        <div class="inv-section-header">
+          <h3>Other Warehouses Inventory</h3>
+          <span class="scope-pill readonly">View Only</span>
+        </div>
+        <table style="margin-bottom:0;">
+          <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price (&#8377;)</th><th>Stock Qty</th><th>Warehouse</th></tr></thead>
+          <tbody id="otherInventoryTable"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- TAB 2: Assign Orders -->
@@ -54,7 +104,6 @@
       <h2>Assign Orders to Workers</h2>
       <div id="taskMsg"></div>
 
-      <!-- Assign Order Form -->
       <form id="assignTaskForm">
         <h3>Assign Pending Order</h3>
         <label>Select Pending Order</label>
@@ -83,7 +132,7 @@
 
       <h3>Registered Warehouse Workers</h3>
       <table>
-        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Active Tasks</th></tr></thead>
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Warehouse</th><th>Active Tasks</th><th>Action</th></tr></thead>
         <tbody id="workersTable"></tbody>
       </table>
 
@@ -106,7 +155,7 @@
 
       <h3>Dispatched Orders (Ready for Pickup)</h3>
       <table>
-        <thead><tr><th>Order ID</th><th>Product ID</th><th>Qty</th><th>Status</th><th>Address</th><th>Date</th></tr></thead>
+        <thead><tr><th>Order ID</th><th>Product</th><th>Qty</th><th>Status</th><th>Address</th><th>Date</th></tr></thead>
         <tbody id="dispatchedOrdersTable"></tbody>
       </table>
 
@@ -127,7 +176,9 @@
     </div>
   </div>
 
+  <script src="../js/common.js"></script>
   <script>
+    const { escapeHtml, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
     const role = localStorage.getItem('role');
@@ -137,12 +188,13 @@
     }
     document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Manager';
     document.getElementById('whScopeInfo').textContent = role === 'manager'
-      ? `Assigned Warehouse: #${myWarehouseId} — You can add received stock quantity only for products in your warehouse. Stock decreases automatically when customer orders are placed.`
-      : 'Admin view — You can add received stock to any warehouse.';
+      ? `Assigned Warehouse: Warehouse ${myWarehouseId} — You can add received stock quantity only for products in your warehouse. Stock decreases automatically when customer orders are placed.`
+      : 'Admin view — Viewing warehouse inventory breakdown.';
 
     let allUsers = [];
     let allProducts = [];
     let allTasks = [];
+    let allWarehouses = {};
 
     function showTab(name, btn) {
       document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
@@ -156,9 +208,7 @@
     }
 
     function logout() {
-      fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
-      localStorage.clear();
-      window.location.href = 'login.html';
+      logoutUser(API, token, 'login.html');
     }
 
     async function fetchUsers() {
@@ -168,26 +218,62 @@
       } catch (e) {}
     }
 
-    // ── INVENTORY TAB (Add Received Stock in Manager's Assigned Warehouse Only) ──
+    async function fetchWarehouses() {
+      try {
+        const res = await fetch(API + '/warehouses', { headers: { Authorization: token } });
+        const list = await res.json();
+        allWarehouses = {};
+        if (Array.isArray(list)) list.forEach(w => { allWarehouses[w.id] = w; });
+      } catch (e) {}
+    }
+
+    // ── INVENTORY TAB (Own Warehouse vs Other Warehouses) ──
     async function loadInventory() {
       try {
+        await fetchWarehouses();
         const res = await fetch(API + '/products', { headers: { Authorization: token } });
         allProducts = await res.json();
-        const tbody = document.getElementById('inventoryTable');
-        tbody.innerHTML = '';
-        allProducts.forEach(p => {
-          const isLow = p.stockQty < 10;
-          const canUpdate = (role === 'admin') || (Number(p.warehouseId) === myWarehouseId);
-          const actionHtml = canUpdate
-            ? `<button class="small green" onclick="openEditForm(${p.id})">Add Stock</button>`
-            : `<span style="color:#777; font-size:12px;">Other Warehouse</span>`;
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${p.id}</td><td>${p.name}</td><td>${p.category}</td><td>₹${p.price}</td>
-            <td class="${isLow ? 'low-stock' : ''}">${p.stockQty} ${isLow ? '(Low Stock)' : ''}</td>
-            <td>${p.warehouseId}</td>
-            <td>${actionHtml}</td>`;
-          tbody.appendChild(tr);
-        });
+
+        const myWh = allWarehouses[myWarehouseId];
+        document.getElementById('ownWhTitle').textContent = myWh
+          ? `My Warehouse Inventory — ${myWh.name} (${myWh.location})`
+          : `My Warehouse Inventory (Warehouse ${myWarehouseId})`;
+
+        const ownTbody = document.getElementById('ownInventoryTable');
+        const otherTbody = document.getElementById('otherInventoryTable');
+        ownTbody.innerHTML = '';
+        otherTbody.innerHTML = '';
+
+        const ownProds = allProducts.filter(p => Number(p.warehouseId) === myWarehouseId);
+        const otherProds = allProducts.filter(p => Number(p.warehouseId) !== myWarehouseId);
+
+        if (ownProds.length === 0) {
+          ownTbody.innerHTML = '<tr><td colspan="6">No products assigned to your warehouse yet.</td></tr>';
+        } else {
+          ownProds.forEach(p => {
+            const isLow = p.stockQty < 10;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${p.id}</td><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.category)}</td><td>&#8377;${p.price}</td>
+              <td class="${isLow ? 'low-stock' : ''}">${p.stockQty} ${isLow ? '(Low Stock)' : ''}</td>
+              <td><button class="small green" onclick="openEditForm(${p.id})">Add Stock</button></td>`;
+            ownTbody.appendChild(tr);
+          });
+        }
+
+        if (otherProds.length === 0) {
+          otherTbody.innerHTML = '<tr><td colspan="6">No products in other warehouses.</td></tr>';
+        } else {
+          otherProds.forEach(p => {
+            const isLow = p.stockQty < 10;
+            const wh = allWarehouses[p.warehouseId];
+            const whLabel = wh ? `${wh.name} (${wh.location})` : `Warehouse ${p.warehouseId}`;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${p.id}</td><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.category)}</td><td>&#8377;${p.price}</td>
+              <td class="${isLow ? 'low-stock' : ''}">${p.stockQty} ${isLow ? '(Low Stock)' : ''}</td>
+              <td>${escapeHtml(whLabel)}</td>`;
+            otherTbody.appendChild(tr);
+          });
+        }
       } catch (e) {
         document.getElementById('invMsg').innerHTML = '<div class="err">Failed to load inventory.</div>';
       }
@@ -197,15 +283,16 @@
       const p = allProducts.find(prod => prod.id === id);
       if (!p) return;
       if (role === 'manager' && Number(p.warehouseId) !== myWarehouseId) {
-        document.getElementById('invMsg').innerHTML = `<div class="err">You can only add stock for products in your assigned warehouse (#${myWarehouseId}).</div>`;
+        document.getElementById('invMsg').innerHTML = `<div class="err">You can only add stock for products in your assigned warehouse ${myWarehouseId}.</div>`;
         return;
       }
+      const wh = allWarehouses[p.warehouseId];
       document.getElementById('editPid').value = p.id;
       document.getElementById('editPidDisplay').textContent = p.id;
       document.getElementById('editName').value = p.name;
       document.getElementById('editCategory').value = p.category;
       document.getElementById('editPrice').value = p.price;
-      document.getElementById('editWh').value = p.warehouseId;
+      document.getElementById('editWh').value = wh ? `${wh.name} (${wh.location})` : `Warehouse ${p.warehouseId}`;
       document.getElementById('editCurrentStock').value = p.stockQty;
       document.getElementById('receivedQty').value = '';
       document.getElementById('editProductForm').style.display = 'block';
@@ -233,14 +320,14 @@
           document.getElementById('editProductForm').style.display = 'none';
           loadInventory();
         } else {
-          document.getElementById('invMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update stock') + '</div>';
+          document.getElementById('invMsg').innerHTML = '<div class="err">' + escapeHtml(data.error || 'Failed to update stock') + '</div>';
         }
       } catch (e) {
         document.getElementById('invMsg').innerHTML = '<div class="err">Server error</div>';
       }
     });
 
-    // ── TASKS TAB (Only PENDING orders, Entirely handled by worker) ──
+    // ── TASKS TAB ──
     async function loadTasksTab() {
       await fetchUsers();
       const workerSelect = document.getElementById('taskWorkerId');
@@ -248,7 +335,7 @@
       allUsers.filter(u => u.role === 'worker').forEach(w => {
         const opt = document.createElement('option');
         opt.value = w.id;
-        opt.textContent = `${w.name} (ID: ${w.id})`;
+        opt.textContent = `${w.name} (ID ${w.id})`;
         workerSelect.appendChild(opt);
       });
 
@@ -258,8 +345,6 @@
         const orderSelect = document.getElementById('taskOrderId');
         orderSelect.innerHTML = '<option value="">-- Choose Pending Order --</option>';
 
-        // ONLY orders with status PENDING (includes unassigned orders and rejected orders!)
-        // Dispatched, assigned, or delivered orders will NEVER appear here
         const pendingOrders = orders.filter(o => o.status === 'PENDING');
         if (pendingOrders.length === 0) {
           orderSelect.innerHTML = '<option value="">No pending orders available</option>';
@@ -267,7 +352,7 @@
           pendingOrders.forEach(o => {
             const opt = document.createElement('option');
             opt.value = o.id;
-            opt.textContent = `Order #${o.id} (Product #${o.productId}, Qty: ${o.quantity}) [PENDING]`;
+            opt.textContent = `Order ${o.id} (${o.productName || 'Product ' + o.productId}, Qty: ${o.quantity}) [PENDING]`;
             orderSelect.appendChild(opt);
           });
         }
@@ -284,8 +369,8 @@
           allTasks.forEach(t => {
             const worker = allUsers.find(u => u.id === t.workerId);
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${t.id}</td><td>${t.orderId}</td><td>${worker ? worker.name : 'Worker #'+t.workerId}</td>
-              <td class="status-${t.status}">${t.status}</td><td>${t.notes || '-'}</td>`;
+            tr.innerHTML = `<td>${t.id}</td><td>${t.orderId}</td><td>${escapeHtml(worker ? worker.name : 'Worker ' + t.workerId)}</td>
+              <td class="status-${escapeHtml(t.status)}">${escapeHtml(t.status)}</td><td>${escapeHtml(t.notes || '-')}</td>`;
             tbody.appendChild(tr);
           });
         }
@@ -311,11 +396,11 @@
         });
         const data = await res.json();
         if (res.ok) {
-          document.getElementById('taskMsg').innerHTML = `<div class="msg">Order #${orderId} assigned to worker successfully!</div>`;
+          document.getElementById('taskMsg').innerHTML = `<div class="msg">Order ${orderId} assigned to worker successfully!</div>`;
           document.getElementById('taskNotes').value = '';
           loadTasksTab();
         } else {
-          document.getElementById('taskMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to assign order') + '</div>';
+          document.getElementById('taskMsg').innerHTML = '<div class="err">' + escapeHtml(data.error || 'Failed to assign order') + '</div>';
         }
       } catch (e) {
         document.getElementById('taskMsg').innerHTML = '<div class="err">Server error.</div>';
@@ -324,7 +409,7 @@
 
     // ── WORKERS TAB ──
     async function loadWorkersTab() {
-      await fetchUsers();
+      await Promise.all([fetchUsers(), fetchWarehouses()]);
       try {
         const tRes = await fetch(API + '/tasks', { headers: { Authorization: token } });
         allTasks = await tRes.json();
@@ -334,16 +419,41 @@
       tbody.innerHTML = '';
       const workers = allUsers.filter(u => u.role === 'worker');
       if (workers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5">No workers registered.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6">No workers registered.</td></tr>';
         return;
       }
 
       workers.forEach(w => {
         const activeCount = allTasks.filter(t => t.workerId === w.id && (t.status === 'PENDING' || t.status === 'IN_PROGRESS')).length;
+        const wh = allWarehouses[w.warehouseId];
+        const whLabel = wh ? `${wh.name} (${wh.location})` : (w.warehouseId > 0 ? `Warehouse ${w.warehouseId}` : 'Unassigned');
+        const canDelete = (role === 'admin') || (Number(w.warehouseId) === myWarehouseId);
+        const actionHtml = canDelete
+          ? `<button type="button" class="small red" onclick="deleteWorker(${w.id}, '${escapeHtml(w.name).replace(/'/g, "\\'")}')">Delete</button>`
+          : '<span style="color:#777; font-size:12px;">Other Warehouse</span>';
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${w.id}</td><td>${w.name}</td><td>${w.email}</td><td>${w.role}</td><td><strong>${activeCount}</strong></td>`;
+        tr.innerHTML = `<td>${w.id}</td><td>${escapeHtml(w.name)}</td><td>${escapeHtml(w.email)}</td><td>${escapeHtml(whLabel)}</td><td><strong>${activeCount}</strong></td><td>${actionHtml}</td>`;
         tbody.appendChild(tr);
       });
+    }
+
+    async function deleteWorker(workerId, workerName) {
+      if (!confirm(`Remove worker "${workerName}"?`)) return;
+      try {
+        const res = await fetch(API + '/users/' + workerId, {
+          method: 'DELETE',
+          headers: { Authorization: token }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          document.getElementById('workerMsg').innerHTML = `<div class="msg">Worker "${escapeHtml(workerName)}" removed successfully.</div>`;
+          loadWorkersTab();
+        } else {
+          document.getElementById('workerMsg').innerHTML = '<div class="err">' + escapeHtml(data.error || 'Failed to delete worker') + '</div>';
+        }
+      } catch (e) {
+        document.getElementById('workerMsg').innerHTML = '<div class="err">Server error while deleting worker.</div>';
+      }
     }
 
     document.getElementById('addWorkerForm').addEventListener('submit', async function(e) {
@@ -356,16 +466,16 @@
         const res = await fetch(API + '/users', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: token },
-          body: JSON.stringify({ name, email, password, role: 'worker', warehouseId: 1 })
+          body: JSON.stringify({ name, email, password, role: 'worker', warehouseId: myWarehouseId })
         });
         const data = await res.json();
         if (res.ok) {
-          document.getElementById('workerMsg').innerHTML = `<div class="msg">Worker ${name} registered successfully!</div>`;
+          document.getElementById('workerMsg').innerHTML = `<div class="msg">Worker ${escapeHtml(name)} registered successfully!</div>`;
           document.getElementById('addWorkerForm').reset();
           document.getElementById('newWorkerPassword').value = 'worker123';
           loadWorkersTab();
         } else {
-          document.getElementById('workerMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to add worker') + '</div>';
+          document.getElementById('workerMsg').innerHTML = '<div class="err">' + escapeHtml(data.error || 'Failed to add worker') + '</div>';
         }
       } catch (e) {
         document.getElementById('workerMsg').innerHTML = '<div class="err">Server error.</div>';
@@ -380,7 +490,7 @@
       allUsers.filter(u => u.role === 'delivery').forEach(d => {
         const opt = document.createElement('option');
         opt.value = d.id;
-        opt.textContent = `${d.name} (ID: ${d.id})`;
+        opt.textContent = `${d.name} (ID ${d.id})`;
         delivSelect.appendChild(opt);
       });
 
@@ -398,13 +508,13 @@
         } else {
           readyOrders.forEach(o => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${o.id}</td><td>${o.productId}</td><td>${o.quantity}</td>
-              <td class="status-${o.status}">${o.status}</td><td>${o.deliveryAddress}</td><td>${o.createdAt}</td>`;
+            tr.innerHTML = `<td>${o.id}</td><td>${escapeHtml(o.productName || ('Product ' + o.productId))}</td><td>${o.quantity}</td>
+              <td class="status-${escapeHtml(o.status)}">${escapeHtml(o.status)}</td><td>${escapeHtml(o.deliveryAddress)}</td><td>${escapeHtml(o.createdAt)}</td>`;
             dispatchedTbody.appendChild(tr);
 
             const opt = document.createElement('option');
             opt.value = o.id;
-            opt.textContent = `Order #${o.id} (Qty: ${o.quantity}, To: ${o.deliveryAddress})`;
+            opt.textContent = `Order ${o.id} (Qty: ${o.quantity}, To: ${o.deliveryAddress})`;
             orderSelect.appendChild(opt);
           });
         }
@@ -421,8 +531,8 @@
           deliveries.forEach(d => {
             const partner = allUsers.find(u => u.id === d.partnerId);
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${d.id}</td><td>${d.orderId}</td><td>${partner ? partner.name : 'Partner #'+d.partnerId}</td>
-              <td class="status-${d.status}">${d.status}</td>`;
+            tr.innerHTML = `<td>${d.id}</td><td>${d.orderId}</td><td>${escapeHtml(partner ? partner.name : 'Partner ' + d.partnerId)}</td>
+              <td class="status-${escapeHtml(d.status)}">${escapeHtml(d.status)}</td>`;
             tbody.appendChild(tr);
           });
         }
@@ -442,10 +552,10 @@
         });
         const data = await res.json();
         if (res.ok) {
-          document.getElementById('deliveryMsg').innerHTML = `<div class="msg">Delivery request #${data.id} sent to partner (awaiting acceptance)!</div>`;
+          document.getElementById('deliveryMsg').innerHTML = `<div class="msg">Delivery request ${data.id} sent to partner (awaiting acceptance)!</div>`;
           loadDeliveryTab();
         } else {
-          document.getElementById('deliveryMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to assign delivery') + '</div>';
+          document.getElementById('deliveryMsg').innerHTML = '<div class="err">' + escapeHtml(data.error || 'Failed to assign delivery') + '</div>';
         }
       } catch (e) {
         document.getElementById('deliveryMsg').innerHTML = '<div class="err">Server error.</div>';

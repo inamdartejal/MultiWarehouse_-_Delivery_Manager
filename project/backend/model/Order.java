@@ -2,14 +2,19 @@ package model;
 
 public class Order {
     public int id, customerId, productId, quantity;
-    public String status, deliveryAddress, createdAt, nearAddress, paymentMode;
+    public String status, deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone;
 
     public Order(int id, int customerId, int productId, int quantity, String status, String deliveryAddress, String createdAt) {
-        this(id, customerId, productId, quantity, status, deliveryAddress, createdAt, "", "Cash on Delivery");
+        this(id, customerId, productId, quantity, status, deliveryAddress, createdAt, "", "Cash on Delivery", "");
     }
 
     public Order(int id, int customerId, int productId, int quantity, String status,
                  String deliveryAddress, String createdAt, String nearAddress, String paymentMode) {
+        this(id, customerId, productId, quantity, status, deliveryAddress, createdAt, nearAddress, paymentMode, "");
+    }
+
+    public Order(int id, int customerId, int productId, int quantity, String status,
+                 String deliveryAddress, String createdAt, String nearAddress, String paymentMode, String contactPhone) {
         this.id = id;
         this.customerId = customerId;
         this.productId = productId;
@@ -19,12 +24,14 @@ public class Order {
         this.createdAt = (createdAt != null) ? createdAt : "";
         this.nearAddress = (nearAddress != null) ? nearAddress : "";
         this.paymentMode = (paymentMode != null && !paymentMode.trim().isEmpty()) ? paymentMode.trim() : "Cash on Delivery";
+        this.contactPhone = (contactPhone != null) ? contactPhone.trim() : "";
     }
 
     public String toCSV() {
         return id + "," + customerId + "," + productId + "," + quantity + "," + status
             + "," + escapeCSV(deliveryAddress) + "," + escapeCSV(createdAt)
-            + "," + escapeCSV(nearAddress) + "," + escapeCSV(paymentMode);
+            + "," + escapeCSV(nearAddress) + "," + escapeCSV(paymentMode)
+            + "," + escapeCSV(contactPhone);
     }
 
     public String toJSON() {
@@ -33,7 +40,8 @@ public class Order {
             + "\",\"deliveryAddress\":\"" + escape(deliveryAddress)
             + "\",\"createdAt\":\"" + escape(createdAt)
             + "\",\"nearAddress\":\"" + escape(nearAddress)
-            + "\",\"paymentMode\":\"" + escape(paymentMode) + "\"}";
+            + "\",\"paymentMode\":\"" + escape(paymentMode)
+            + "\",\"contactPhone\":\"" + escape(contactPhone) + "\"}";
     }
 
     private static String escapeCSV(String s) {
@@ -64,20 +72,23 @@ public class Order {
             String createdAt = unescapeCSV(p[6].trim());
             String nearAddress = "";
             String paymentMode = "Cash on Delivery";
+            String contactPhone = "";
 
             if (p.length >= 9) {
                 nearAddress = unescapeCSV(p[7].trim());
                 String pm = unescapeCSV(p[8].trim());
                 if (!pm.isEmpty()) paymentMode = pm;
+                if (p.length >= 10) {
+                    contactPhone = unescapeCSV(p[9].trim());
+                }
             } else if (!createdAt.matches("\\d{4}-\\d{2}-\\d{2}.*")) {
-                // Legacy row where address had a comma and no createdAt column
                 if (!createdAt.isEmpty()) {
                     deliveryAddress = deliveryAddress + ", " + createdAt;
                 }
                 createdAt = "";
             }
 
-            return new Order(id, customerId, productId, quantity, status, deliveryAddress, createdAt, nearAddress, paymentMode);
+            return new Order(id, customerId, productId, quantity, status, deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone);
         } catch (Exception e) {
             return null;
         }

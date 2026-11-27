@@ -1,8 +1,9 @@
-id,name,email,password,role,warehouseId
-1,Admin User,admin@warehouse.com,admin123,admin,1
-2,Ravi Kumar,ravi@warehouse.com,manager123,manager,1
-3,Priya Sharma,priya@warehouse.com,worker123,worker,1
-4,Anita Desai,anita@example.com,customer123,customer,1
-5,Mohan Rao,mohan@delivery.com,delivery123,delivery,1
-6,Sunil Verma,sunil@warehouse.com,worker123,worker,1
-7,Sakshi Santosh Shinde,sakshishinde0923@gmail.com,1234,customer,1
+id,name,email,password,role,warehouseId,phone
+1,Admin User,admin@warehouse.com,admin123,admin,1,
+2,Ravi Kumar,ravi@warehouse.com,manager123,manager,1,
+3,Priya Sharma,priya@warehouse.com,worker123,worker,1,
+4,Anita Desai,anita@example.com,customer123,customer,1,
+5,Mohan Rao,mohan@delivery.com,delivery123,delivery,1,
+6,Sunil Verma,sunil@warehouse.com,worker123,worker,1,
+7,Sakshi Santosh Shinde,sakshishinde0923@gmail.com,1234,customer,1,
+8,pooja yadav,pooja@email.com,1234,manager,1,

@@ -4,6 +4,135 @@
   <meta charset="UTF-8">
   <title>Admin Panel</title>
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .admin-prod-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      display: flex;
+      flex-direction: column;
+    }
+    .admin-prod-img {
+      height: 145px;
+      background: #f4f6f8;
+      border-bottom: 1px solid #e0e4e8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+    .admin-prod-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cat-pill {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: #2c3e50;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 2px 8px;
+    }
+    .admin-prod-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      font-size: 13px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      border-top: 3px solid #2c3e50;
+      padding: 14px;
+    }
+    .kpi-card strong {
+      display: block;
+      font-size: 22px;
+      color: #2c3e50;
+      margin-bottom: 2px;
+    }
+    .kpi-card span {
+      font-size: 12px;
+      color: #555;
+    }
+    .analysis-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .analysis-card {
+      background: #ffffff;
+      border: 1px solid #ccc;
+      padding: 16px;
+    }
+    .analysis-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .analysis-metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .analysis-metric-item {
+      background: #f9f9f9;
+      border: 1px solid #e6e6e6;
+      padding: 8px 10px;
+    }
+    .stock-bar-wrap {
+      background: #ecf0f1;
+      height: 10px;
+      width: 100%;
+      margin-top: 6px;
+    }
+    .stock-bar-fill {
+      background: #27ae60;
+      height: 100%;
+    }
+    .img-preview-box {
+      width: 120px;
+      height: 90px;
+      border: 1px solid #ccc;
+      background: #f9f9f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      overflow: hidden;
+      font-size: 12px;
+      color: #777;
+    }
+    .img-preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  </style>
 </head>
 <body>
   <header>
@@ -15,64 +144,119 @@
       <button class="tab-btn active" onclick="showTab('products', this)">Products</button>
       <button class="tab-btn" onclick="showTab('warehouses', this)">Warehouses</button>
       <button class="tab-btn" onclick="showTab('users', this)">Users</button>
+      <button class="tab-btn" onclick="showTab('analysis', this)">Warehouse Analysis</button>
     </div>
 
+    <!-- TAB 1: Products (Cards + Image Upload/URL + No Initial Stock Input) -->
     <div id="tab-products" class="tab-content active">
       <h2>Products</h2>
       <div id="prodMsg"></div>
-      <table><thead><tr><th>ID</th><th>Name</th><th>Price</th><th>Stock</th><th>Warehouse</th><th>Category</th></tr></thead>
-        <tbody id="prodTable"></tbody></table>
+      <div id="prodCardsGrid" class="admin-cards-grid"></div>
+
       <form id="addProductForm">
         <h3>Add New Product</h3>
         <label>Name</label><input type="text" id="pName" required>
-        <label>Price (₹)</label><input type="number" id="pPrice" step="0.01" required>
-        <label>Warehouse ID</label><input type="number" id="pWarehouse" required>
-        <label>Category</label><input type="text" id="pCategory" required>
+        <label>Price (&#8377;)</label><input type="number" id="pPrice" step="0.01" min="1" required>
+        <label>Warehouse</label>
+        <select id="pWarehouse" required></select>
+        <label>Category</label><input type="text" id="pCategory" placeholder="e.g. Electronics, Peripherals" required>
+        <label>Product Information / Description</label>
+        <input type="text" id="pDescription" placeholder="Short electronics specifications and details">
+        <label>Product Image URL</label>
+        <input type="text" id="pImageUrl" placeholder="Paste image URL or upload an image file below">
+        <label>Or Upload Product Image</label>
+        <input type="file" id="pImageFile" accept="image/*">
+        <div class="img-preview-box" id="pImgPreviewBox">No image selected</div>
         <button type="submit" class="green">Add Product</button>
       </form>
     </div>
 
+    <!-- TAB 2: Warehouses (Optional 1-to-1 Manager Selection) -->
     <div id="tab-warehouses" class="tab-content">
       <h2>Warehouses</h2>
       <div id="whMsg"></div>
-      <table><thead><tr><th>ID</th><th>Name</th><th>Location</th><th>Manager ID</th></tr></thead>
-        <tbody id="whTable"></tbody></table>
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Location</th><th>Assigned Manager</th></tr></thead>
+        <tbody id="whTable"></tbody>
+      </table>
       <form id="addWarehouseForm">
         <h3>Add New Warehouse</h3>
         <label>Name</label><input type="text" id="wName" required>
         <label>Location</label><input type="text" id="wLocation" required>
-        <label>Manager ID</label><input type="number" id="wManager" required>
+        <label>Assign Manager (Optional &mdash; 1 manager per warehouse)</label>
+        <select id="wManager"></select>
         <button type="submit" class="green">Add Warehouse</button>
       </form>
     </div>
 
+    <!-- TAB 3: Users (Staff Only; 1-to-1 Warehouse for Manager; Warehouse Selection for Worker) -->
     <div id="tab-users" class="tab-content">
       <h2>All Users</h2>
       <div id="userMsg"></div>
-      <table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr></thead>
-        <tbody id="userTable"></tbody></table>
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Mobile</th><th>Role</th><th>Assigned Warehouse</th><th>Action</th></tr></thead>
+        <tbody id="userTable"></tbody>
+      </table>
       <form id="addUserForm">
         <h3>Add New Staff User</h3>
         <label>Name</label><input type="text" id="uName" required>
         <label>Email</label><input type="email" id="uEmail" required>
         <label>Password</label><input type="password" id="uPassword" required>
         <label>Role</label>
-        <select id="uRole">
+        <select id="uRole" onchange="updateUserWarehouseField()">
           <option value="manager">Manager</option>
           <option value="worker">Worker</option>
           <option value="delivery">Delivery Partner</option>
           <option value="admin">Admin</option>
         </select>
+        <div id="uWarehouseWrap">
+          <label id="uWarehouseLabel">Assign Warehouse (Optional)</label>
+          <select id="uWarehouse"></select>
+        </div>
         <button type="submit" class="green">Add User</button>
       </form>
     </div>
+
+    <!-- TAB 4: Warehouse Analysis -->
+    <div id="tab-analysis" class="tab-content">
+      <h2>Warehouse Analysis &amp; Performance</h2>
+      <div id="analysisMsg"></div>
+      <div id="analysisKpis" class="kpi-grid"></div>
+      <div id="analysisCards" class="analysis-cards-grid"></div>
+      <h3>Warehouse Comparison Summary</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Warehouse</th>
+            <th>Location</th>
+            <th>Manager</th>
+            <th>Workers</th>
+            <th>Product SKUs</th>
+            <th>Total Stock</th>
+            <th>Low Stock (&lt;10)</th>
+            <th>Inventory Value</th>
+            <th>Orders</th>
+          </tr>
+        </thead>
+        <tbody id="analysisTableBody"></tbody>
+      </table>
+    </div>
   </div>
 
+  <script src="../js/common.js"></script>
   <script>
+    const { escapeHtml, buildFallbackProductSvg: buildFallbackSvg, logoutUser } = window.AppUtils;
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
+    const currentUserId = parseInt(localStorage.getItem('userId') || '0', 10);
     if (!token || localStorage.getItem('role') !== 'admin') window.location.href = 'login.html';
     document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Admin';
+
+    let allProducts = [];
+    let allWarehouses = [];
+    let allUsers = [];
+    let allOrders = [];
+    let uploadedProductImage = '';
 
     function showTab(name, btn) {
       document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
@@ -82,69 +266,342 @@
       if (name === 'products') loadProducts();
       if (name === 'warehouses') loadWarehouses();
       if (name === 'users') loadUsers();
+      if (name === 'analysis') loadAnalysis();
     }
 
     function logout() {
-      fetch(API + '/logout', { method: 'POST', headers: { 'Authorization': token } }).catch(() => {});
-      localStorage.clear();
-      window.location.href = 'login.html';
+      logoutUser(API, token, 'login.html');
     }
+
+    async function fetchCoreData() {
+      const [pRes, wRes, uRes] = await Promise.all([
+        fetch(API + '/products', { headers: { Authorization: token } }),
+        fetch(API + '/warehouses', { headers: { Authorization: token } }),
+        fetch(API + '/users', { headers: { Authorization: token } })
+      ]);
+      allProducts = await pRes.json();
+      allWarehouses = await wRes.json();
+      allUsers = await uRes.json();
+    }
+
+    function populateProductWarehouseSelect() {
+      const sel = document.getElementById('pWarehouse');
+      sel.innerHTML = '';
+      allWarehouses.forEach(w => {
+        const opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = `${w.name} (${w.location})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    // Image upload preview + compression
+    document.getElementById('pImageFile').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxW = 360;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          uploadedProductImage = canvas.toDataURL('image/jpeg', 0.78);
+          document.getElementById('pImageUrl').value = '';
+          document.getElementById('pImgPreviewBox').innerHTML = `<img src="${uploadedProductImage}" alt="Preview">`;
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('pImageUrl').addEventListener('input', function(e) {
+      const val = e.target.value.trim();
+      if (val) {
+        uploadedProductImage = '';
+        document.getElementById('pImgPreviewBox').innerHTML = `<img src="${escapeHtml(val)}" alt="Preview" onerror="this.parentNode.textContent='Invalid image URL'">`;
+      } else if (!uploadedProductImage) {
+        document.getElementById('pImgPreviewBox').textContent = 'No image selected';
+      }
+    });
 
     async function loadProducts() {
       try {
-        const res = await fetch(API + '/products', { headers: { Authorization: token } });
-        const data = await res.json();
-        const tbody = document.getElementById('prodTable');
-        tbody.innerHTML = '';
-        data.forEach(p => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${p.id}</td><td>${p.name}</td><td>₹${p.price}</td><td>${p.stockQty}</td><td>${p.warehouseId}</td><td>${p.category}</td>`;
-          tbody.appendChild(tr);
+        await fetchCoreData();
+        populateProductWarehouseSelect();
+
+        const whMap = {};
+        allWarehouses.forEach(w => { whMap[w.id] = w; });
+
+        const grid = document.getElementById('prodCardsGrid');
+        grid.innerHTML = '';
+        allProducts.forEach(p => {
+          const wh = whMap[p.warehouseId];
+          const whName = wh ? `${wh.name} (${wh.location})` : `Warehouse ${p.warehouseId}`;
+          const fallback = buildFallbackSvg(p.name);
+          const hasCustom = p.imageUrl && p.imageUrl.trim().length > 0;
+          const imgSrc = hasCustom ? p.imageUrl.trim() : fallback;
+
+          const card = document.createElement('div');
+          card.className = 'admin-prod-card';
+          card.innerHTML = `
+            <div class="admin-prod-img">
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.name)}">
+              <span class="cat-pill">${escapeHtml(p.category)}</span>
+            </div>
+            <div class="admin-prod-body">
+              <strong style="font-size:15px; color:#2c3e50;">${escapeHtml(p.name)}</strong>
+              <span style="color:#555;">${escapeHtml(p.description || 'Electronics product')}</span>
+              <div><strong>Warehouse:</strong> ${escapeHtml(whName)}</div>
+              <div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px solid #eee;">
+                <strong>&#8377;${Number(p.price).toLocaleString('en-IN')}</strong>
+                <span style="font-weight:bold; color:${p.stockQty < 10 ? '#c0392b' : '#27ae60'};">Stock: ${p.stockQty}</span>
+              </div>
+            </div>
+          `;
+          const imgEl = card.querySelector('img');
+          if (!hasCustom) {
+            imgEl.style.objectFit = 'contain';
+            imgEl.style.padding = '16px';
+          }
+          imgEl.onerror = () => {
+            imgEl.src = fallback;
+            imgEl.style.objectFit = 'contain';
+            imgEl.style.padding = '16px';
+          };
+          grid.appendChild(card);
         });
       } catch (e) {
         document.getElementById('prodMsg').innerHTML = '<div class="err">Could not load products.</div>';
       }
     }
 
+    function isManagerAssigned(managerId) {
+      const u = allUsers.find(user => user.id === managerId);
+      const userHasWh = u && u.warehouseId > 0 && allWarehouses.some(w => w.id === u.warehouseId);
+      const whHasMgr = allWarehouses.some(w => w.managerId === managerId);
+      return userHasWh || whHasMgr;
+    }
+
+    function isWarehouseOccupied(warehouseId) {
+      const w = allWarehouses.find(wh => wh.id === warehouseId);
+      const whMgrExists = w && w.managerId > 0 && allUsers.some(u => u.id === w.managerId && u.role === 'manager');
+      const mgrPointsToWh = allUsers.some(u => u.role === 'manager' && u.warehouseId === warehouseId);
+      return whMgrExists || mgrPointsToWh;
+    }
+
     async function loadWarehouses() {
       try {
-        const res = await fetch(API + '/warehouses', { headers: { Authorization: token } });
-        const data = await res.json();
+        await fetchCoreData();
+        const userMap = {};
+        allUsers.forEach(u => { userMap[u.id] = u; });
+
         const tbody = document.getElementById('whTable');
         tbody.innerHTML = '';
-        data.forEach(w => {
+        allWarehouses.forEach(w => {
+          const mgr = userMap[w.managerId];
+          const mgrLabel = mgr ? `${mgr.name} (${mgr.email})` : (w.managerId > 0 ? `User ${w.managerId}` : 'Unassigned');
           const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${w.id}</td><td>${w.name}</td><td>${w.location}</td><td>${w.managerId}</td>`;
+          tr.innerHTML = `<td>${w.id}</td><td>${escapeHtml(w.name)}</td><td>${escapeHtml(w.location)}</td><td>${escapeHtml(mgrLabel)}</td>`;
           tbody.appendChild(tr);
         });
+
+        // Populate optional unassigned manager dropdown (1 manager per warehouse)
+        const mgrSel = document.getElementById('wManager');
+        mgrSel.innerHTML = '<option value="0">-- Optional: Leave Unassigned --</option>';
+        allUsers
+          .filter(u => u.role === 'manager' && !isManagerAssigned(u.id))
+          .forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m.id;
+            opt.textContent = `${m.name} (${m.email})`;
+            mgrSel.appendChild(opt);
+          });
       } catch (e) {
         document.getElementById('whMsg').innerHTML = '<div class="err">Could not load warehouses.</div>';
       }
     }
 
+    function updateUserWarehouseField() {
+      const roleVal = document.getElementById('uRole').value;
+      const wrap = document.getElementById('uWarehouseWrap');
+      const label = document.getElementById('uWarehouseLabel');
+      const sel = document.getElementById('uWarehouse');
+
+      if (roleVal === 'manager') {
+        wrap.style.display = 'block';
+        label.textContent = 'Assign Warehouse (Optional — only 1 manager per warehouse)';
+        sel.innerHTML = '<option value="0">-- Optional: Leave Unassigned --</option>';
+        allWarehouses.filter(w => !isWarehouseOccupied(w.id)).forEach(w => {
+          const opt = document.createElement('option');
+          opt.value = w.id;
+          opt.textContent = `${w.name} (${w.location})`;
+          sel.appendChild(opt);
+        });
+      } else if (roleVal === 'worker') {
+        wrap.style.display = 'block';
+        label.textContent = 'Select Warehouse for Worker';
+        sel.innerHTML = '<option value="0">-- Optional: Unassigned --</option>';
+        allWarehouses.forEach(w => {
+          const opt = document.createElement('option');
+          opt.value = w.id;
+          opt.textContent = `${w.name} (${w.location})`;
+          sel.appendChild(opt);
+        });
+      } else {
+        wrap.style.display = 'none';
+      }
+    }
+
     async function loadUsers() {
       try {
-        const res = await fetch(API + '/users', { headers: { Authorization: token } });
-        const data = await res.json();
+        await fetchCoreData();
+        const whMap = {};
+        allWarehouses.forEach(w => { whMap[w.id] = w; });
+
         const tbody = document.getElementById('userTable');
         tbody.innerHTML = '';
-        data.forEach(u => {
+        allUsers.forEach(u => {
+          let whDisplay = '-';
+          if (u.role === 'manager' || u.role === 'worker') {
+            if (u.warehouseId > 0 && whMap[u.warehouseId]) {
+              whDisplay = `${whMap[u.warehouseId].name} (${whMap[u.warehouseId].location})`;
+            } else {
+              whDisplay = 'Unassigned';
+            }
+          }
+          const actionHtml = u.id === currentUserId
+            ? '<span style="color:#777; font-size:12px;">Current Admin</span>'
+            : `<button type="button" class="small red" onclick="deleteUser(${u.id}, '${escapeHtml(u.name).replace(/'/g, "\\'")}')">Delete</button>`;
           const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${u.id}</td><td>${u.name}</td><td>${u.email}</td><td>${u.role}</td>`;
+          tr.innerHTML = `<td>${u.id}</td><td>${escapeHtml(u.name)}</td><td>${escapeHtml(u.email)}</td><td>${escapeHtml(u.phone || '-')}</td><td>${escapeHtml(u.role)}</td><td>${escapeHtml(whDisplay)}</td><td>${actionHtml}</td>`;
           tbody.appendChild(tr);
         });
+        updateUserWarehouseField();
       } catch (e) {
         document.getElementById('userMsg').innerHTML = '<div class="err">Could not load users.</div>';
       }
     }
 
+    async function deleteUser(userId, userName) {
+      if (!confirm(`Delete user "${userName}"?`)) return;
+      try {
+        const res = await fetch(API + '/users/' + userId, {
+          method: 'DELETE',
+          headers: { Authorization: token }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          document.getElementById('userMsg').innerHTML = `<div class="msg">User "${escapeHtml(userName)}" deleted successfully.</div>`;
+          loadUsers();
+        } else {
+          document.getElementById('userMsg').innerHTML = '<div class="err">' + escapeHtml(data.error || 'Failed to delete user') + '</div>';
+        }
+      } catch (e) {
+        document.getElementById('userMsg').innerHTML = '<div class="err">Server error while deleting user.</div>';
+      }
+    }
+
+    async function loadAnalysis() {
+      try {
+        await fetchCoreData();
+        const oRes = await fetch(API + '/orders', { headers: { Authorization: token } });
+        allOrders = oRes.ok ? await oRes.json() : [];
+
+        const totalUnits = allProducts.reduce((s, p) => s + Number(p.stockQty || 0), 0);
+        const totalWorkers = allUsers.filter(u => u.role === 'worker').length;
+        const totalValue = allProducts.reduce((s, p) => s + (Number(p.price || 0) * Number(p.stockQty || 0)), 0);
+
+        document.getElementById('analysisKpis').innerHTML = `
+          <div class="kpi-card"><strong>${allWarehouses.length}</strong><span>Total Warehouses</span></div>
+          <div class="kpi-card"><strong>${allProducts.length}</strong><span>Total Product SKUs</span></div>
+          <div class="kpi-card"><strong>${totalUnits}</strong><span>Total Units in Stock</span></div>
+          <div class="kpi-card"><strong>${totalWorkers}</strong><span>Warehouse Workers</span></div>
+          <div class="kpi-card"><strong>&#8377;${totalValue.toLocaleString('en-IN')}</strong><span>Total Stock Value</span></div>
+        `;
+
+        const prodMap = {};
+        allProducts.forEach(p => { prodMap[p.id] = p; });
+
+        const cardsEl = document.getElementById('analysisCards');
+        const tbody = document.getElementById('analysisTableBody');
+        cardsEl.innerHTML = '';
+        tbody.innerHTML = '';
+
+        allWarehouses.forEach(w => {
+          const whProducts = allProducts.filter(p => Number(p.warehouseId) === Number(w.id));
+          const whUnits = whProducts.reduce((s, p) => s + Number(p.stockQty || 0), 0);
+          const lowStockCount = whProducts.filter(p => Number(p.stockQty) < 10).length;
+          const whValue = whProducts.reduce((s, p) => s + (Number(p.price || 0) * Number(p.stockQty || 0)), 0);
+
+          const mgr = allUsers.find(u => u.role === 'manager' && (u.id === w.managerId || u.warehouseId === w.id));
+          const mgrText = mgr ? `${mgr.name}` : 'Unassigned';
+
+          const workers = allUsers.filter(u => u.role === 'worker' && Number(u.warehouseId) === Number(w.id));
+          const workerNames = workers.length > 0 ? workers.map(wk => wk.name).join(', ') : 'None assigned';
+
+          const whOrders = allOrders.filter(o => {
+            const p = prodMap[o.productId];
+            return p && Number(p.warehouseId) === Number(w.id);
+          });
+          const pendingOrd = whOrders.filter(o => o.status === 'PENDING').length;
+          const deliveredOrd = whOrders.filter(o => o.status === 'DELIVERED').length;
+
+          const stockPct = totalUnits > 0 ? Math.round((whUnits / totalUnits) * 100) : 0;
+
+          const card = document.createElement('div');
+          card.className = 'analysis-card';
+          card.innerHTML = `
+            <div class="analysis-card-header">
+              <div>
+                <h3 style="margin:0; color:#2c3e50;">${escapeHtml(w.name)}</h3>
+                <span style="font-size:12px; color:#555;">Location: ${escapeHtml(w.location)}</span>
+              </div>
+              <span style="background:#2c3e50; color:#fff; padding:3px 9px; font-size:12px; font-weight:bold;">${stockPct}% of stock</span>
+            </div>
+            <div class="analysis-metric-grid">
+              <div class="analysis-metric-item"><strong>Manager:</strong><br>${escapeHtml(mgrText)}</div>
+              <div class="analysis-metric-item"><strong>Workers (${workers.length}):</strong><br>${escapeHtml(workerNames)}</div>
+              <div class="analysis-metric-item"><strong>Stock:</strong><br>${whProducts.length} SKUs / ${whUnits} units</div>
+              <div class="analysis-metric-item"><strong>Orders:</strong><br>${whOrders.length} total (${pendingOrd} pending, ${deliveredOrd} delivered)</div>
+            </div>
+            <div style="font-size:12px; color:#555;">Stock Share (${stockPct}%)${lowStockCount > 0 ? ' &bull; <strong style="color:#c0392b;">' + lowStockCount + ' low-stock items</strong>' : ''}</div>
+            <div class="stock-bar-wrap"><div class="stock-bar-fill" style="width:${stockPct}%;"></div></div>
+          `;
+          cardsEl.appendChild(card);
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><strong>${escapeHtml(w.name)}</strong></td>
+            <td>${escapeHtml(w.location)}</td>
+            <td>${escapeHtml(mgrText)}</td>
+            <td>${workers.length}</td>
+            <td>${whProducts.length}</td>
+            <td>${whUnits}</td>
+            <td style="color:${lowStockCount > 0 ? '#c0392b' : '#27ae60'}; font-weight:bold;">${lowStockCount}</td>
+            <td>&#8377;${whValue.toLocaleString('en-IN')}</td>
+            <td>${whOrders.length}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('analysisMsg').innerHTML = '<div class="err">Could not load warehouse analysis.</div>';
+      }
+    }
+
     document.getElementById('addProductForm').addEventListener('submit', async function(e) {
       e.preventDefault();
+      const urlImg = document.getElementById('pImageUrl').value.trim();
       const body = {
-        name: document.getElementById('pName').value,
+        name: document.getElementById('pName').value.trim(),
         price: parseFloat(document.getElementById('pPrice').value),
-        warehouseId: parseInt(document.getElementById('pWarehouse').value),
-        category: document.getElementById('pCategory').value
+        warehouseId: parseInt(document.getElementById('pWarehouse').value, 10),
+        category: document.getElementById('pCategory').value.trim(),
+        description: document.getElementById('pDescription').value.trim(),
+        imageUrl: urlImg ? urlImg : uploadedProductImage
       };
       const res = await fetch(API + '/products', {
         method: 'POST',
@@ -152,9 +609,13 @@
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      document.getElementById('prodMsg').innerHTML = res.ok ? '<div class="msg">Product added successfully!</div>' : '<div class="err">' + (data.error || 'Failed to add product') + '</div>';
+      document.getElementById('prodMsg').innerHTML = res.ok
+        ? '<div class="msg">Product added successfully (initial stock: 0)!</div>'
+        : '<div class="err">' + escapeHtml(data.error || 'Failed to add product') + '</div>';
       if (res.ok) {
         document.getElementById('addProductForm').reset();
+        uploadedProductImage = '';
+        document.getElementById('pImgPreviewBox').textContent = 'No image selected';
         loadProducts();
       }
     });
@@ -162,9 +623,9 @@
     document.getElementById('addWarehouseForm').addEventListener('submit', async function(e) {
       e.preventDefault();
       const body = {
-        name: document.getElementById('wName').value,
-        location: document.getElementById('wLocation').value,
-        managerId: parseInt(document.getElementById('wManager').value)
+        name: document.getElementById('wName').value.trim(),
+        location: document.getElementById('wLocation').value.trim(),
+        managerId: parseInt(document.getElementById('wManager').value || '0', 10)
       };
       const res = await fetch(API + '/warehouses', {
         method: 'POST',
@@ -172,7 +633,9 @@
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      document.getElementById('whMsg').innerHTML = res.ok ? '<div class="msg">Warehouse added successfully!</div>' : '<div class="err">' + (data.error || 'Failed to add warehouse') + '</div>';
+      document.getElementById('whMsg').innerHTML = res.ok
+        ? '<div class="msg">Warehouse added successfully!</div>'
+        : '<div class="err">' + escapeHtml(data.error || 'Failed to add warehouse') + '</div>';
       if (res.ok) {
         document.getElementById('addWarehouseForm').reset();
         loadWarehouses();
@@ -181,11 +644,16 @@
 
     document.getElementById('addUserForm').addEventListener('submit', async function(e) {
       e.preventDefault();
+      const roleVal = document.getElementById('uRole').value;
+      const whVal = (roleVal === 'manager' || roleVal === 'worker')
+        ? parseInt(document.getElementById('uWarehouse').value || '0', 10)
+        : 0;
       const body = {
-        name: document.getElementById('uName').value,
-        email: document.getElementById('uEmail').value,
+        name: document.getElementById('uName').value.trim(),
+        email: document.getElementById('uEmail').value.trim(),
         password: document.getElementById('uPassword').value,
-        role: document.getElementById('uRole').value
+        role: roleVal,
+        warehouseId: whVal
       };
       const res = await fetch(API + '/users', {
         method: 'POST',
@@ -193,7 +661,9 @@
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      document.getElementById('userMsg').innerHTML = res.ok ? '<div class="msg">User added successfully!</div>' : '<div class="err">' + (data.error || 'Failed to add user') + '</div>';
+      document.getElementById('userMsg').innerHTML = res.ok
+        ? '<div class="msg">Staff user added successfully!</div>'
+        : '<div class="err">' + escapeHtml(data.error || 'Failed to add user') + '</div>';
       if (res.ok) {
         document.getElementById('addUserForm').reset();
         loadUsers();

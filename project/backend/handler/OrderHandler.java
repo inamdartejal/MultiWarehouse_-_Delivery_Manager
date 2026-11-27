@@ -52,10 +52,13 @@ public class OrderHandler implements HttpHandler {
     private String toEnrichedJSON(Order o) {
         User customer = DataStore.userMap.get(o.customerId);
         Product product = DataStore.productMap.get(o.productId);
-        String customerName = (customer != null) ? customer.name : ("Customer #" + o.customerId);
-        String productName = (product != null) ? product.name : ("Product #" + o.productId);
+        String customerName = (customer != null) ? customer.name : ("Customer " + o.customerId);
+        String productName = (product != null) ? product.name : ("Product " + o.productId);
         double unitPrice = (product != null) ? product.price : 0.0;
         double totalAmount = unitPrice * o.quantity;
+        String resolvedPhone = (o.contactPhone != null && !o.contactPhone.trim().isEmpty())
+            ? o.contactPhone.trim()
+            : ((customer != null && customer.phone != null) ? customer.phone.trim() : "");
 
         String base = o.toJSON();
         // Inject computed display fields before closing brace
@@ -63,7 +66,8 @@ public class OrderHandler implements HttpHandler {
             + ",\"customerName\":\"" + escapeJSON(customerName) + "\""
             + ",\"productName\":\"" + escapeJSON(productName) + "\""
             + ",\"unitPrice\":" + unitPrice
-            + ",\"totalAmount\":" + totalAmount + "}";
+            + ",\"totalAmount\":" + totalAmount
+            + ",\"resolvedPhone\":\"" + escapeJSON(resolvedPhone) + "\"}";
     }
 
     private void handleGetOrders(HttpExchange ex, User user) throws IOException {
@@ -130,10 +134,16 @@ public class OrderHandler implements HttpHandler {
         String deliveryAddress = BaseHandler.extract(body, "deliveryAddress").trim();
         String nearAddress = BaseHandler.extract(body, "nearAddress").trim();
         String paymentMode = BaseHandler.extract(body, "paymentMode").trim();
+        String contactPhone = BaseHandler.extract(body, "contactPhone").trim();
         if (paymentMode.isEmpty()) paymentMode = "Cash on Delivery";
+        if (contactPhone.isEmpty() && user.phone != null) contactPhone = user.phone.trim();
 
         if (productId <= 0 || quantity <= 0 || deliveryAddress.isEmpty()) {
             BaseHandler.sendResponse(ex, 400, "{\"error\":\"Valid productId, quantity, and deliveryAddress are required\"}");
+            return;
+        }
+        if (contactPhone.isEmpty() || contactPhone.replaceAll("[^0-9]", "").length() < 10) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Valid contact mobile number (at least 10 digits) is required\"}");
             return;
         }
 
@@ -153,7 +163,7 @@ public class OrderHandler implements HttpHandler {
 
         String createdAt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
         Order order = new Order(DataStore.nextOrderId++, user.id, productId, quantity, "PENDING",
-            deliveryAddress, createdAt, nearAddress, paymentMode);
+            deliveryAddress, createdAt, nearAddress, paymentMode, contactPhone);
 
         DataStore.orders.add(order);
         DataStore.orderMap.put(order.id, order);

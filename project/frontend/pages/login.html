@@ -98,7 +98,7 @@
         </button>
       </form>
 
-      <!-- Direct Customer Registration Form -->
+      <!-- Direct Customer Registration Form (Includes Mobile Number) -->
       <form id="registerForm" class="login-form" style="display:none;" novalidate>
         <div class="form-field">
           <label for="regName">Full Name</label>
@@ -124,6 +124,19 @@
             required
           >
           <div id="regEmailError" class="field-error"></div>
+        </div>
+
+        <div class="form-field">
+          <label for="regPhone">Mobile Number</label>
+          <input
+            type="tel"
+            id="regPhone"
+            name="phone"
+            placeholder="Enter 10-digit mobile number"
+            autocomplete="tel"
+            required
+          >
+          <div id="regPhoneError" class="field-error"></div>
         </div>
 
         <div class="form-field">

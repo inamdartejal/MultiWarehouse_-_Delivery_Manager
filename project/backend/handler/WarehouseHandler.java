@@ -53,17 +53,47 @@ public class WarehouseHandler implements HttpHandler {
         String body = BaseHandler.readBody(ex);
         String name = BaseHandler.extract(body, "name").trim();
         String location = BaseHandler.extract(body, "location").trim();
-        int managerId = BaseHandler.extractInt(body, "managerId", user.id);
+        int managerId = BaseHandler.extractInt(body, "managerId", 0);
 
         if (name.isEmpty() || location.isEmpty()) {
             BaseHandler.sendResponse(ex, 400, "{\"error\":\"Name and location are required\"}");
             return;
         }
 
+        User assignedManager = null;
+        if (managerId > 0) {
+            assignedManager = DataStore.userMap.get(managerId);
+            if (assignedManager == null || !"manager".equalsIgnoreCase(assignedManager.role)) {
+                BaseHandler.sendResponse(ex, 400, "{\"error\":\"Selected user is not a valid Manager\"}");
+                return;
+            }
+            // Enforce 1-to-1 constraint: manager can only be assigned to one warehouse
+            boolean managerBusy = (assignedManager.warehouseId > 0 && DataStore.warehouseMap.containsKey(assignedManager.warehouseId));
+            if (!managerBusy) {
+                for (Warehouse existing : DataStore.warehouses) {
+                    if (existing.managerId == managerId) {
+                        managerBusy = true;
+                        break;
+                    }
+                }
+            }
+            if (managerBusy) {
+                BaseHandler.sendResponse(ex, 400, "{\"error\":\"Selected manager is already assigned to another warehouse (1 warehouse per manager)\"}");
+                return;
+            }
+        } else {
+            managerId = 0; // Unassigned warehouse
+        }
+
         Warehouse w = new Warehouse(DataStore.nextWarehouseId++, name, location, managerId);
         DataStore.warehouses.add(w);
         DataStore.warehouseMap.put(w.id, w);
         DataStore.saveWarehouses();
+
+        if (assignedManager != null) {
+            assignedManager.warehouseId = w.id;
+            DataStore.saveUsers();
+        }
 
         BaseHandler.sendResponse(ex, 201, w.toJSON());
     }

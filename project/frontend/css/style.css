@@ -97,37 +97,3 @@ button.logout-btn { background: #e74c3c; }
     margin-top: 10px;
     font-size: 14px;
 }
-
-.profile-card {
-    background: white;
-    border: 1px solid #ccc;
-    padding: 20px;
-    margin-bottom: 24px;
-}
-.profile-header {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #eee;
-    flex-wrap: wrap;
-}
-.profile-avatar {
-    width: 110px;
-    height: 110px;
-    object-fit: cover;
-    border: 2px solid #2c3e50;
-    background: #ecf0f1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 36px;
-    color: #2c3e50;
-    font-weight: bold;
-}
-.profile-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 0 16px;
-}
