@@ -1,8 +1,8 @@
 id,name,price,stockQty,warehouseId,category
-1,Bluetooth Headphones,2499.0,45,1,Electronics
+1,Bluetooth Headphones,2499.0,44,1,Electronics
 2,Wireless Mouse,1200.0,79,1,Electronics
 3,USB Docking Station,3500.0,35,2,Electronics
-4,Mechanical Keyboard,4500.0,20,2,Electronics
+4,Mechanical Keyboard,4500.0,19,2,Electronics
 5,Power Bank 20000mAh,1800.0,59,1,Electronics
 6,RGB Wireless Gaming Mouse,3499.0,28,1,Peripherals
 7,RGB Wireless Gaming Mouse,3499.0,28,1,Peripherals

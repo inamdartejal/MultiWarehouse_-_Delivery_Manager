@@ -1,0 +1,318 @@
+.login-header {
+  background: #2c3e50;
+  color: #ffffff;
+  padding: 12px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 2px solid #1f2d3a;
+}
+
+.header-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.back-home-link {
+  color: #ecf0f1;
+  text-decoration: none;
+  font-size: 13px;
+  padding: 6px 12px;
+  border: 1px solid #4a6278;
+  background: #34495e;
+}
+
+.back-home-link:hover {
+  background: #22313f;
+  color: #ffffff;
+}
+
+.login-wrapper {
+  min-height: calc(100vh - 54px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 28px 16px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 1px solid #2c3e50;
+  padding: 28px 26px 24px;
+  box-shadow: 0 3px 10px rgba(44, 62, 80, 0.1);
+}
+
+.login-card-top {
+  text-align: center;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eee;
+}
+
+.login-logo-box {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 10px;
+  background: #2c3e50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-project-name {
+  font-size: 12px;
+  color: #555;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+.login-card-top h2 {
+  font-size: 24px;
+  color: #2c3e50;
+  margin-bottom: 4px;
+}
+
+.login-subtitle {
+  font-size: 14px;
+  color: #555;
+}
+
+/* Sign In / Customer Register Switcher */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.auth-tab-btn {
+  padding: 9px 12px;
+  background: #ecf0f1;
+  color: #2c3e50;
+  border: 1px solid #ccc;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.auth-tab-btn:hover {
+  background: #dde4e6;
+}
+
+.auth-tab-btn.active {
+  background: #2c3e50;
+  color: #ffffff;
+  border-color: #2c3e50;
+}
+
+.order-intent-notice {
+  background: #eaf2f8;
+  border: 1px solid #2980b9;
+  color: #2c3e50;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.login-form {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-bottom: 16px;
+}
+
+.form-field {
+  margin-bottom: 14px;
+}
+
+.form-field input {
+  margin-bottom: 4px;
+}
+
+.form-field input.input-invalid {
+  border-color: #c0392b;
+}
+
+.field-error {
+  color: #c0392b;
+  font-size: 12px;
+  min-height: 16px;
+}
+
+.password-input-wrap {
+  display: flex;
+  align-items: stretch;
+}
+
+.password-input-wrap input {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.toggle-password-btn {
+  background: #ecf0f1;
+  color: #2c3e50;
+  border: 1px solid #ccc;
+  border-left: none;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.toggle-password-btn:hover {
+  background: #dde4e6;
+}
+
+.login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.remember-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+  font-weight: normal;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+}
+
+.remember-label input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  cursor: pointer;
+}
+
+.login-submit-btn {
+  width: 100%;
+  background: #27ae60;
+  color: #ffffff;
+  padding: 11px 18px;
+  font-size: 15px;
+  font-weight: bold;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.login-submit-btn:hover:not(:disabled) {
+  background: #219150;
+}
+
+.login-submit-btn:disabled {
+  background: #7f8c8d;
+  cursor: not-allowed;
+}
+
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.login-footer-note {
+  border-top: 1px solid #eee;
+  padding-top: 14px;
+  text-align: center;
+  font-size: 12px;
+  color: #666;
+}
+
+.back-link-inline {
+  display: inline-block;
+  margin-top: 8px;
+  color: #2980b9;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.back-link-inline:hover {
+  text-decoration: underline;
+  color: #1f6391;
+}
+
+/* Example Login Credentials Card Below Login Form */
+.demo-accounts-card {
+  width: 100%;
+  max-width: 620px;
+  background: #ffffff;
+  border: 1px solid #ccc;
+  padding: 18px 20px;
+}
+
+.demo-accounts-card h3 {
+  color: #2c3e50;
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+
+.demo-hint {
+  font-size: 12px;
+  color: #555;
+  margin-bottom: 12px;
+}
+
+.demo-table-wrap {
+  overflow-x: auto;
+}
+
+.demo-table {
+  margin-bottom: 0;
+}
+
+.demo-table th,
+.demo-table td {
+  font-size: 13px;
+  padding: 7px 10px;
+}
+
+.demo-table code {
+  background: #f4f6f7;
+  padding: 2px 5px;
+  border: 1px solid #e1e5e8;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .login-header {
+    padding: 10px 14px;
+  }
+
+  .header-brand span {
+    font-size: 15px;
+  }
+
+  .login-card,
+  .demo-accounts-card {
+    padding: 20px 14px;
+  }
+}

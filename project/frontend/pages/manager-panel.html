@@ -21,44 +21,31 @@
     <!-- TAB 1: Inventory -->
     <div id="tab-inventory" class="tab-content active">
       <h2>Warehouse Inventory</h2>
+      <p id="whScopeInfo" style="font-size:13px; color:#555; margin-bottom:12px;"></p>
       <div id="invMsg"></div>
       <table>
         <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price (₹)</th><th>Stock Qty</th><th>Warehouse ID</th><th>Action</th></tr></thead>
         <tbody id="inventoryTable"></tbody>
       </table>
 
-      <!-- Edit Product Form (All fields editable) -->
+      <!-- Receive Stock Form (Manager can only add received quantity for products in their warehouse) -->
       <form id="editProductForm" style="display:none;">
-        <h3>Edit Product #<span id="editPidDisplay"></span></h3>
+        <h3>Add Received Stock — Product #<span id="editPidDisplay"></span></h3>
         <input type="hidden" id="editPid">
         <label>Product Name</label>
-        <input type="text" id="editName" required>
+        <input type="text" id="editName" readonly style="background:#f5f5f5;">
         <label>Category</label>
-        <input type="text" id="editCategory" required>
+        <input type="text" id="editCategory" readonly style="background:#f5f5f5;">
         <label>Price (₹)</label>
-        <input type="number" id="editPrice" step="0.01" required>
-        <label>Stock Quantity</label>
-        <input type="number" id="editStock" min="0" required>
+        <input type="number" id="editPrice" step="0.01" readonly style="background:#f5f5f5;">
         <label>Warehouse ID</label>
-        <input type="number" id="editWh" min="1" required>
-        <button type="submit" class="green">Update Product</button>
+        <input type="number" id="editWh" readonly style="background:#f5f5f5;">
+        <label>Current Stock Quantity</label>
+        <input type="number" id="editCurrentStock" readonly style="background:#f5f5f5;">
+        <label>Received Quantity to Add</label>
+        <input type="number" id="receivedQty" min="1" step="1" placeholder="Enter newly received stock units" required>
+        <button type="submit" class="green">Add Received Stock</button>
         <button type="button" onclick="document.getElementById('editProductForm').style.display='none'">Cancel</button>
-      </form>
-
-      <!-- Add New Product Form -->
-      <form id="addProductForm">
-        <h3>Add New Product</h3>
-        <label>Product Name</label>
-        <input type="text" id="addName" placeholder="Product name" required>
-        <label>Category</label>
-        <input type="text" id="addCategory" placeholder="e.g. Electronics, Tools" required>
-        <label>Price (₹)</label>
-        <input type="number" id="addPrice" step="0.01" placeholder="0.00" required>
-        <label>Initial Stock Quantity</label>
-        <input type="number" id="addStock" min="0" value="10" required>
-        <label>Warehouse ID</label>
-        <input type="number" id="addWh" min="1" value="1" required>
-        <button type="submit" class="green">Add Product</button>
       </form>
     </div>
 
@@ -144,10 +131,14 @@
     const API = 'http://localhost:8080/api';
     const token = localStorage.getItem('token');
     const role = localStorage.getItem('role');
+    const myWarehouseId = parseInt(localStorage.getItem('warehouseId') || '1', 10);
     if (!token || (role !== 'manager' && role !== 'admin')) {
       window.location.href = 'login.html';
     }
     document.getElementById('userName').textContent = localStorage.getItem('userName') || 'Manager';
+    document.getElementById('whScopeInfo').textContent = role === 'manager'
+      ? `Assigned Warehouse: #${myWarehouseId} — You can add received stock quantity only for products in your warehouse. Stock decreases automatically when customer orders are placed.`
+      : 'Admin view — You can add received stock to any warehouse.';
 
     let allUsers = [];
     let allProducts = [];
@@ -177,7 +168,7 @@
       } catch (e) {}
     }
 
-    // ── INVENTORY TAB (Edit All Fields & Add Product) ──
+    // ── INVENTORY TAB (Add Received Stock in Manager's Assigned Warehouse Only) ──
     async function loadInventory() {
       try {
         const res = await fetch(API + '/products', { headers: { Authorization: token } });
@@ -186,11 +177,15 @@
         tbody.innerHTML = '';
         allProducts.forEach(p => {
           const isLow = p.stockQty < 10;
+          const canUpdate = (role === 'admin') || (Number(p.warehouseId) === myWarehouseId);
+          const actionHtml = canUpdate
+            ? `<button class="small green" onclick="openEditForm(${p.id})">Add Stock</button>`
+            : `<span style="color:#777; font-size:12px;">Other Warehouse</span>`;
           const tr = document.createElement('tr');
           tr.innerHTML = `<td>${p.id}</td><td>${p.name}</td><td>${p.category}</td><td>₹${p.price}</td>
             <td class="${isLow ? 'low-stock' : ''}">${p.stockQty} ${isLow ? '(Low Stock)' : ''}</td>
             <td>${p.warehouseId}</td>
-            <td><button class="small" onclick="openEditForm(${p.id})">Edit</button></td>`;
+            <td>${actionHtml}</td>`;
           tbody.appendChild(tr);
         });
       } catch (e) {
@@ -201,13 +196,18 @@
     function openEditForm(id) {
       const p = allProducts.find(prod => prod.id === id);
       if (!p) return;
+      if (role === 'manager' && Number(p.warehouseId) !== myWarehouseId) {
+        document.getElementById('invMsg').innerHTML = `<div class="err">You can only add stock for products in your assigned warehouse (#${myWarehouseId}).</div>`;
+        return;
+      }
       document.getElementById('editPid').value = p.id;
       document.getElementById('editPidDisplay').textContent = p.id;
       document.getElementById('editName').value = p.name;
       document.getElementById('editCategory').value = p.category;
       document.getElementById('editPrice').value = p.price;
-      document.getElementById('editStock').value = p.stockQty;
       document.getElementById('editWh').value = p.warehouseId;
+      document.getElementById('editCurrentStock').value = p.stockQty;
+      document.getElementById('receivedQty').value = '';
       document.getElementById('editProductForm').style.display = 'block';
       document.getElementById('editProductForm').scrollIntoView();
     }
@@ -215,54 +215,25 @@
     document.getElementById('editProductForm').addEventListener('submit', async function(e) {
       e.preventDefault();
       const id = document.getElementById('editPid').value;
-      const body = {
-        name: document.getElementById('editName').value.trim(),
-        category: document.getElementById('editCategory').value.trim(),
-        price: parseFloat(document.getElementById('editPrice').value),
-        stockQty: parseInt(document.getElementById('editStock').value),
-        warehouseId: parseInt(document.getElementById('editWh').value)
-      };
+      const receivedQty = parseInt(document.getElementById('receivedQty').value, 10);
+      if (!receivedQty || receivedQty <= 0) {
+        document.getElementById('invMsg').innerHTML = '<div class="err">Please enter a valid received quantity greater than 0.</div>';
+        return;
+      }
 
       try {
         const res = await fetch(API + '/products/' + id, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: token },
-          body: JSON.stringify(body)
+          body: JSON.stringify({ receivedQty })
         });
+        const data = await res.json().catch(() => ({}));
         if (res.ok) {
-          document.getElementById('invMsg').innerHTML = '<div class="msg">Product updated successfully!</div>';
+          document.getElementById('invMsg').innerHTML = `<div class="msg">Added ${receivedQty} received units! Updated stock: ${data.stockQty}.</div>`;
           document.getElementById('editProductForm').style.display = 'none';
           loadInventory();
         } else {
-          document.getElementById('invMsg').innerHTML = '<div class="err">Failed to update product</div>';
-        }
-      } catch (e) {
-        document.getElementById('invMsg').innerHTML = '<div class="err">Server error</div>';
-      }
-    });
-
-    document.getElementById('addProductForm').addEventListener('submit', async function(e) {
-      e.preventDefault();
-      const body = {
-        name: document.getElementById('addName').value.trim(),
-        category: document.getElementById('addCategory').value.trim(),
-        price: parseFloat(document.getElementById('addPrice').value),
-        stockQty: parseInt(document.getElementById('addStock').value),
-        warehouseId: parseInt(document.getElementById('addWh').value)
-      };
-
-      try {
-        const res = await fetch(API + '/products', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: token },
-          body: JSON.stringify(body)
-        });
-        if (res.ok) {
-          document.getElementById('invMsg').innerHTML = '<div class="msg">Product added successfully!</div>';
-          document.getElementById('addProductForm').reset();
-          loadInventory();
-        } else {
-          document.getElementById('invMsg').innerHTML = '<div class="err">Failed to add product</div>';
+          document.getElementById('invMsg').innerHTML = '<div class="err">' + (data.error || 'Failed to update stock') + '</div>';
         }
       } catch (e) {
         document.getElementById('invMsg').innerHTML = '<div class="err">Server error</div>';

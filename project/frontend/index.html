@@ -1,18 +1,458 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Multi-Warehouse & Delivery Manager</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-Warehouse &amp; Delivery Manager</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/landing.css">
 </head>
 <body>
-  <header>
-    <h1>Multi-Warehouse & Delivery Manager</h1>
+  <!-- Sticky Top Navigation (Single Centralized Login Entry) -->
+  <header class="landing-navbar">
+    <div class="nav-inner">
+      <a href="#home" class="brand-link">
+        <span class="brand-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 13L16 4L29 13V28H3V13Z" stroke="#ffffff" stroke-width="2" fill="#34495e"/>
+            <rect x="8" y="16" width="7" height="6" fill="#27ae60" stroke="#ffffff" stroke-width="1.2"/>
+            <rect x="17" y="16" width="7" height="6" fill="#2980b9" stroke="#ffffff" stroke-width="1.2"/>
+            <rect x="12" y="22" width="8" height="6" fill="#e67e22" stroke="#ffffff" stroke-width="1.2"/>
+          </svg>
+        </span>
+        <span class="brand-title">Multi-Warehouse &amp; Delivery Manager</span>
+      </a>
+
+      <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+        &#9776;
+      </button>
+
+      <nav class="nav-links" id="navMenu" aria-label="Main navigation">
+        <a href="#home" class="nav-link">Home</a>
+        <a href="#catalog" class="nav-link">Catalog</a>
+        <a href="#warehouses" class="nav-link">Warehouses</a>
+        <a href="#operations" class="nav-link">Operations</a>
+        <a href="#roles" class="nav-link">Roles</a>
+        <a href="pages/login.html" class="nav-login-btn" id="navLoginBtn">Login</a>
+      </nav>
+    </div>
   </header>
-  <div class="container" style="text-align:center; padding-top:60px;">
-    <h2>Welcome to the Warehouse Management System</h2>
-    <p style="margin:16px 0; color:#555;">A college project demonstrating Data Structures with Java</p>
-    <a href="pages/login.html"><button style="font-size:16px; padding:12px 32px;">Login to Continue</button></a>
+
+  <!-- Active Session Banner (Shown only when user is already signed in) -->
+  <div id="sessionBanner" class="session-banner" style="display:none;">
+    <div class="session-banner-inner">
+      <span id="sessionBannerText"></span>
+      <div class="session-banner-actions">
+        <a id="sessionDashboardLink" href="pages/login.html" class="btn-primary small">Go to Dashboard</a>
+        <button type="button" id="sessionLogoutBtn" class="logout-btn small">Logout</button>
+      </div>
+    </div>
   </div>
+
+  <!-- Hero Section -->
+  <section id="home" class="hero-section">
+    <div class="container hero-grid">
+      <div class="hero-content">
+        <span class="hero-badge">Electronics Supply &amp; Delivery Network</span>
+        <h1>Smart Warehouse Management. Seamless Deliveries.</h1>
+        <p class="hero-description">
+          Manage electronics inventory across regional fulfillment hubs, allow customers to browse live warehouse stock and place orders with flexible payment options, coordinate floor picking and packing, and track every shipment through final doorstep delivery.
+        </p>
+        <div class="hero-actions">
+          <a href="#catalog" class="btn-action btn-green">Browse Electronics Stock</a>
+          <a href="pages/login.html" class="btn-action btn-outline">Sign In to Portal</a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-box">
+            <strong id="statWarehouses">2</strong>
+            <span>Regional Hubs</span>
+          </div>
+          <div class="stat-box">
+            <strong id="statProducts">6</strong>
+            <span>Electronics SKUs</span>
+          </div>
+          <div class="stat-box">
+            <strong id="statUnits">265</strong>
+            <span>Units in Stock</span>
+          </div>
+          <div class="stat-box">
+            <strong>4 Modes</strong>
+            <span>COD, UPI, Card, NetBanking</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="illustration-card">
+          <svg viewBox="0 0 460 300" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="460" height="300" fill="#f9f9f9"/>
+            <line x1="0" y1="252" x2="460" y2="252" stroke="#2c3e50" stroke-width="2"/>
+
+            <!-- Warehouse Alpha -->
+            <polygon points="22,102 108,52 194,102" fill="#2c3e50"/>
+            <rect x="28" y="102" width="160" height="150" fill="#ffffff" stroke="#2c3e50" stroke-width="2"/>
+            <rect x="38" y="112" width="140" height="20" fill="#34495e"/>
+            <text x="108" y="126" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="10" font-weight="bold">WAREHOUSE ALPHA (MUMBAI)</text>
+            <rect x="40" y="144" width="64" height="94" fill="#ecf0f1" stroke="#ccc"/>
+            <rect x="46" y="152" width="22" height="16" fill="#e67e22"/>
+            <rect x="74" y="152" width="22" height="16" fill="#2980b9"/>
+            <rect x="46" y="176" width="22" height="16" fill="#27ae60"/>
+            <rect x="74" y="176" width="22" height="16" fill="#8e44ad"/>
+            <rect x="46" y="200" width="50" height="16" fill="#34495e"/>
+            <rect x="114" y="156" width="64" height="96" fill="#ecf0f1" stroke="#2c3e50"/>
+            <rect x="126" y="210" width="40" height="42" fill="#27ae60"/>
+            <text x="146" y="235" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="9.5" font-weight="bold">BAY 1</text>
+
+            <!-- Warehouse Beta -->
+            <polygon points="212,118 280,80 348,118" fill="#34495e"/>
+            <rect x="218" y="118" width="124" height="134" fill="#ffffff" stroke="#2c3e50" stroke-width="2"/>
+            <rect x="226" y="128" width="108" height="18" fill="#2c3e50"/>
+            <text x="280" y="141" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="9.5" font-weight="bold">WAREHOUSE BETA (PUNE)</text>
+            <rect x="230" y="156" width="46" height="82" fill="#ecf0f1" stroke="#ccc"/>
+            <rect x="236" y="164" width="34" height="15" fill="#2980b9"/>
+            <rect x="236" y="186" width="34" height="15" fill="#e67e22"/>
+            <rect x="236" y="208" width="34" height="15" fill="#27ae60"/>
+            <rect x="286" y="170" width="46" height="82" fill="#ecf0f1" stroke="#2c3e50"/>
+            <rect x="294" y="216" width="30" height="36" fill="#16a085"/>
+            <text x="309" y="238" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="9" font-weight="bold">BAY 2</text>
+
+            <!-- Status Summary Box -->
+            <rect x="222" y="18" width="218" height="48" fill="#ffffff" stroke="#2c3e50" stroke-width="1.5"/>
+            <rect x="222" y="18" width="218" height="18" fill="#2c3e50"/>
+            <text x="232" y="31" fill="#ffffff" font-family="Arial, sans-serif" font-size="9.5" font-weight="bold">LIVE FULFILLMENT STATUS</text>
+            <circle cx="234" cy="50" r="4" fill="#27ae60"/>
+            <text x="244" y="54" fill="#222222" font-family="Arial, sans-serif" font-size="10">Packed &amp; Dispatched &bull; Out for Delivery</text>
+
+            <!-- Dispatch Truck -->
+            <rect x="358" y="190" width="60" height="46" fill="#2c3e50"/>
+            <text x="388" y="217" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="9" font-weight="bold">DELIVERY</text>
+            <polygon points="418,202 442,202 450,216 450,236 418,236" fill="#2980b9"/>
+            <circle cx="376" cy="242" r="10" fill="#222222"/>
+            <circle cx="376" cy="242" r="4" fill="#ecf0f1"/>
+            <circle cx="434" cy="242" r="10" fill="#222222"/>
+            <circle cx="434" cy="242" r="4" fill="#ecf0f1"/>
+          </svg>
+          <div class="illustration-caption">
+            <span>Mumbai &amp; Pune Hubs</span>
+            <span>Warehouse Packing</span>
+            <span>Doorstep Delivery</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Public Warehouse Product Catalog (Browsable by everyone without login; Login required to order) -->
+  <section id="catalog" class="section-block section-light">
+    <div class="container">
+      <div class="section-head-row">
+        <div>
+          <h2>Available Electronics Catalog</h2>
+          <p>Browse current inventory across our warehouse hubs without signing in. Sign in when you are ready to place an order.</p>
+        </div>
+        <a href="pages/login.html" class="btn-action btn-outline small-btn">Customer Sign In</a>
+      </div>
+
+      <div class="catalog-toolbar">
+        <div class="catalog-filters">
+          <input type="text" id="catalogSearch" placeholder="Search electronics (e.g. Headphones, Mouse, Keyboard)..." aria-label="Search products">
+          <select id="catalogWarehouse" aria-label="Filter by warehouse">
+            <option value="ALL">All Warehouses</option>
+            <option value="1">Warehouse Alpha (Mumbai)</option>
+            <option value="2">Warehouse Beta (Pune)</option>
+          </select>
+          <select id="catalogCategory" aria-label="Filter by category">
+            <option value="ALL">All Categories</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Peripherals">Peripherals</option>
+          </select>
+        </div>
+        <span class="catalog-note" id="catalogNotice">Click <strong>Order</strong> on any product to sign in and place your order.</span>
+      </div>
+
+      <div id="catalogMsg"></div>
+
+      <div class="table-scroll">
+        <table class="catalog-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Product Name</th>
+              <th>Category</th>
+              <th>Warehouse Hub</th>
+              <th>Price (&#8377;)</th>
+              <th>Stock Qty</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="publicCatalogTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Regional Warehouse Hubs -->
+  <section id="warehouses" class="section-block section-tinted">
+    <div class="container">
+      <div class="section-head-row">
+        <div>
+          <h2>Active Warehouse Network</h2>
+          <p>Stock is organized across regional electronics warehouses for faster regional dispatch and delivery coordination.</p>
+        </div>
+      </div>
+
+      <div class="hubs-grid">
+        <article class="hub-card">
+          <div class="hub-header">
+            <h3>Warehouse Alpha</h3>
+            <span class="hub-badge">Hub #1 &bull; Mumbai</span>
+          </div>
+          <p class="hub-desc">Handles wireless audio gear, power banks, and gaming peripherals for rapid Mumbai metropolitan fulfillment.</p>
+          <div class="hub-stats-row">
+            <span><strong>SKUs:</strong> <span id="wh1Skus">4</span></span>
+            <span><strong>Available Units:</strong> <span id="wh1Units">211</span></span>
+            <span><strong>Coverage:</strong> Mumbai Region</span>
+          </div>
+        </article>
+
+        <article class="hub-card">
+          <div class="hub-header">
+            <h3>Warehouse Beta</h3>
+            <span class="hub-badge">Hub #2 &bull; Pune</span>
+          </div>
+          <p class="hub-desc">Supplies workstation hardware including USB docking stations and mechanical keyboards across the Pune hub.</p>
+          <div class="hub-stats-row">
+            <span><strong>SKUs:</strong> <span id="wh2Skus">2</span></span>
+            <span><strong>Available Units:</strong> <span id="wh2Units">54</span></span>
+            <span><strong>Coverage:</strong> Pune Region</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Core Platform Capabilities & Order Fulfillment Workflow -->
+  <section id="operations" class="section-block section-light">
+    <div class="container">
+      <div class="section-heading">
+        <h2>How Warehouse &amp; Delivery Operations Work</h2>
+        <p>Every order moves smoothly from customer checkout through warehouse floor processing and last-mile delivery.</p>
+      </div>
+
+      <div class="capabilities-grid">
+        <article class="info-card">
+          <div class="card-icon icon-slate" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 9l9-6 9 6v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9z"/>
+              <path d="M9 21V12h6v9"/>
+            </svg>
+          </div>
+          <h3>Multi-Warehouse Stock Control</h3>
+          <p>Monitor SKU quantities, unit pricing, and low-stock alerts across Mumbai and Pune warehouses from one view.</p>
+        </article>
+
+        <article class="info-card">
+          <div class="card-icon icon-green" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+              <rect x="9" y="3" width="6" height="4" rx="1"/>
+              <line x1="9" y1="12" x2="15" y2="12"/>
+              <line x1="9" y1="16" x2="13" y2="16"/>
+            </svg>
+          </div>
+          <h3>Customer Ordering &amp; Payments</h3>
+          <p>Customers specify delivery address, nearby landmarks, and preferred payment mode (COD, UPI, Card, or Net Banking).</p>
+        </article>
+
+        <article class="info-card">
+          <div class="card-icon icon-orange" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 11 12 14 22 4"/>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+            </svg>
+          </div>
+          <h3>Task Assignment &amp; Floor Notes</h3>
+          <p>Managers assign pending orders to workers, who can add shelf notes, reject issues back for reassignment, or mark dispatched.</p>
+        </article>
+
+        <article class="info-card">
+          <div class="card-icon icon-blue" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="1" y="3" width="15" height="13"/>
+              <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+              <circle cx="5.5" cy="18.5" r="2.5"/>
+              <circle cx="18.5" cy="18.5" r="2.5"/>
+            </svg>
+          </div>
+          <h3>Delivery Dispatch &amp; Navigation</h3>
+          <p>Partners review delivery requests, accept or decline assignments, open Google Maps routes, and update transit status live.</p>
+        </article>
+
+        <article class="info-card">
+          <div class="card-icon icon-teal" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"/>
+              <polyline points="12 7 12 12 15 14"/>
+            </svg>
+          </div>
+          <h3>Delivery History &amp; Profiles</h3>
+          <p>Completed deliveries are organized by date with full order summaries, while partners manage vehicle details and profiles.</p>
+        </article>
+
+        <article class="info-card">
+          <div class="card-icon icon-purple" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="1"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </div>
+          <h3>Centralized Role Workspace</h3>
+          <p>One unified login page automatically directs Administrators, Managers, Workers, Customers, and Delivery Partners to their panel.</p>
+        </article>
+      </div>
+
+      <!-- Connected Order Lifecycle -->
+      <div class="workflow-box">
+        <h3 class="workflow-heading">Order Fulfillment Lifecycle</h3>
+        <div class="workflow-track">
+          <div class="workflow-step">
+            <div class="step-num step-orange">1</div>
+            <h4>Pending Order</h4>
+            <p>Customer signs in and submits an electronics order.</p>
+          </div>
+          <div class="workflow-connector" aria-hidden="true"></div>
+          <div class="workflow-step">
+            <div class="step-num step-blue">2</div>
+            <h4>Worker Assigned</h4>
+            <p>Manager assigns the order with handling notes.</p>
+          </div>
+          <div class="workflow-connector" aria-hidden="true"></div>
+          <div class="workflow-step">
+            <div class="step-num step-purple">3</div>
+            <h4>Dispatched</h4>
+            <p>Worker picks, packs, and marks order dispatched.</p>
+          </div>
+          <div class="workflow-connector" aria-hidden="true"></div>
+          <div class="workflow-step">
+            <div class="step-num step-teal">4</div>
+            <h4>Out for Delivery</h4>
+            <p>Delivery partner accepts and heads to destination.</p>
+          </div>
+          <div class="workflow-connector" aria-hidden="true"></div>
+          <div class="workflow-step">
+            <div class="step-num step-green">5</div>
+            <h4>Delivered</h4>
+            <p>Shipment marked delivered and logged in history.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- User Roles & Unified Access -->
+  <section id="roles" class="section-block section-tinted">
+    <div class="container">
+      <div class="section-heading">
+        <h2>Dedicated Workspaces for Every Role</h2>
+        <p>All five teams access their tools from one single centralized Login page.</p>
+      </div>
+
+      <div class="roles-grid">
+        <article class="role-card">
+          <div class="role-card-header role-admin">
+            <h3>Admin</h3>
+            <span class="role-tag">System Administration</span>
+          </div>
+          <ul>
+            <li>Add and manage products</li>
+            <li>Create new warehouse hubs</li>
+            <li>Create user accounts for all roles</li>
+          </ul>
+        </article>
+
+        <article class="role-card">
+          <div class="role-card-header role-manager">
+            <h3>Warehouse Manager</h3>
+            <span class="role-tag">Inventory &amp; Dispatch</span>
+          </div>
+          <ul>
+            <li>Update product prices &amp; stock</li>
+            <li>Register warehouse workers</li>
+            <li>Assign orders &amp; delivery partners</li>
+          </ul>
+        </article>
+
+        <article class="role-card">
+          <div class="role-card-header role-worker">
+            <h3>Warehouse Worker</h3>
+            <span class="role-tag">Order Fulfillment</span>
+          </div>
+          <ul>
+            <li>View assigned orders</li>
+            <li>Start tasks &amp; add shelf notes</li>
+            <li>Reject issues or dispatch orders</li>
+          </ul>
+        </article>
+
+        <article class="role-card">
+          <div class="role-card-header role-customer">
+            <h3>Customer</h3>
+            <span class="role-tag">Ordering &amp; Tracking</span>
+          </div>
+          <ul>
+            <li>Browse available electronics</li>
+            <li>Place orders with address &amp; payment</li>
+            <li>Track real-time delivery status</li>
+          </ul>
+        </article>
+
+        <article class="role-card">
+          <div class="role-card-header role-delivery">
+            <h3>Delivery Partner</h3>
+            <span class="role-tag">Last-Mile Delivery</span>
+          </div>
+          <ul>
+            <li>Accept or reject requests</li>
+            <li>Navigate via Google Maps</li>
+            <li>Update status, history &amp; profile</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="central-cta-strip">
+        <div>
+          <h3>Ready to Get Started?</h3>
+          <p>Sign in once with your email and password &mdash; you will be directed automatically to your role dashboard.</p>
+        </div>
+        <a href="pages/login.html" class="btn-action btn-green">Go to Centralized Login</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Clean Operational Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Multi-Warehouse &amp; Delivery Manager</strong>
+        <span class="footer-sep">&bull;</span>
+        <span>Centralized Electronics Inventory, Order &amp; Delivery Operations</span>
+      </div>
+      <div class="footer-links">
+        <a href="#home">Home</a>
+        <a href="#catalog">Catalog</a>
+        <a href="#warehouses">Warehouses</a>
+        <a href="#operations">Operations</a>
+        <a href="#roles">Roles</a>
+        <a href="pages/login.html">Login</a>
+      </div>
+    </div>
+    <div class="footer-copy">
+      <div class="container">
+        <span>&copy; 2026 Multi-Warehouse &amp; Delivery Manager. All rights reserved.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/landing.js"></script>
 </body>
 </html>

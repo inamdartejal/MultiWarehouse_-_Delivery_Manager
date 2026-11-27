@@ -48,15 +48,15 @@ public class ProductHandler implements HttpHandler {
     }
 
     private void handleCreateProduct(HttpExchange ex, User user) throws IOException {
-        if (!"admin".equalsIgnoreCase(user.role) && !"manager".equalsIgnoreCase(user.role)) {
-            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin or Manager only\"}");
+        if (!"admin".equalsIgnoreCase(user.role)) {
+            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin only\"}");
             return;
         }
 
         String body = BaseHandler.readBody(ex);
         String name = BaseHandler.extract(body, "name").trim();
         double price = BaseHandler.extractDouble(body, "price", 0.0);
-        int stockQty = BaseHandler.extractInt(body, "stockQty", 0);
+        int stockQty = 0; // New products start at 0 stock until warehouse manager receives inventory
         int warehouseId = BaseHandler.extractInt(body, "warehouseId", 1);
         String category = BaseHandler.extract(body, "category").trim();
 
@@ -74,7 +74,9 @@ public class ProductHandler implements HttpHandler {
     }
 
     private void handleUpdateProduct(HttpExchange ex, User user, String path) throws IOException {
-        if (!"admin".equalsIgnoreCase(user.role) && !"manager".equalsIgnoreCase(user.role)) {
+        boolean isAdmin = "admin".equalsIgnoreCase(user.role);
+        boolean isManager = "manager".equalsIgnoreCase(user.role);
+        if (!isAdmin && !isManager) {
             BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Admin or Manager only\"}");
             return;
         }
@@ -87,11 +89,47 @@ public class ProductHandler implements HttpHandler {
         }
 
         String body = BaseHandler.readBody(ex);
+
+        if (isManager) {
+            if (p.warehouseId != user.warehouseId) {
+                BaseHandler.sendResponse(ex, 403,
+                    "{\"error\":\"Forbidden: You can only update stock for products in your assigned warehouse (#"
+                    + user.warehouseId + ")\"}");
+                return;
+            }
+
+            String recStr = BaseHandler.extract(body, "receivedQty").trim();
+            int receivedQty = 0;
+            try {
+                if (!recStr.isEmpty()) receivedQty = Integer.parseInt(recStr);
+            } catch (Exception ignored) {}
+
+            if (receivedQty <= 0) {
+                BaseHandler.sendResponse(ex, 400,
+                    "{\"error\":\"Valid positive receivedQty is required. Managers can only add received quantity; stock is reduced automatically by orders.\"}");
+                return;
+            }
+
+            p.stockQty += receivedQty;
+            DataStore.saveProducts();
+            BaseHandler.sendResponse(ex, 200, p.toJSON());
+            return;
+        }
+
+        // Admin retains full edit authority across all fields and warehouses
         String name = BaseHandler.extract(body, "name").trim();
         if (!name.isEmpty()) p.name = name;
 
         String category = BaseHandler.extract(body, "category").trim();
         if (!category.isEmpty()) p.category = category;
+
+        String recStr = BaseHandler.extract(body, "receivedQty").trim();
+        if (!recStr.isEmpty()) {
+            try {
+                int receivedQty = Integer.parseInt(recStr);
+                if (receivedQty > 0) p.stockQty += receivedQty;
+            } catch (Exception ignored) {}
+        }
 
         String stockStr = BaseHandler.extract(body, "stockQty");
         if (!stockStr.isEmpty()) {

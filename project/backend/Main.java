@@ -11,6 +11,7 @@ public class Main {
         HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
 
         server.createContext("/api/login",      new handler.AuthHandler());
+        server.createContext("/api/register",   new handler.AuthHandler());
         server.createContext("/api/logout",     new handler.AuthHandler());
         server.createContext("/api/me",         new handler.AuthHandler());
         server.createContext("/api/products",   new handler.ProductHandler());

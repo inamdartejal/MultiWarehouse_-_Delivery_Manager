@@ -18,6 +18,8 @@ public class AuthHandler implements HttpHandler {
         try {
             if (path.endsWith("/login") && method.equals("POST")) {
                 handleLogin(ex);
+            } else if (path.endsWith("/register") && method.equals("POST")) {
+                handleRegister(ex);
             } else if (path.endsWith("/logout") && method.equals("POST")) {
                 handleLogout(ex);
             } else if (path.endsWith("/me") && method.equals("GET")) {
@@ -46,13 +48,63 @@ public class AuthHandler implements HttpHandler {
         if (matched != null) {
             String token = UUID.randomUUID().toString();
             DataStore.sessions.put(token, matched.id);
-            String json = "{\"token\":\"" + token + "\",\"userId\":" + matched.id
-                + ",\"name\":\"" + matched.name + "\",\"email\":\"" + matched.email
-                + "\",\"role\":\"" + matched.role + "\",\"warehouseId\":" + matched.warehouseId + "}";
+            String json = buildAuthJSON(token, matched);
             BaseHandler.sendResponse(ex, 200, json);
         } else {
             BaseHandler.sendResponse(ex, 401, "{\"error\":\"Invalid email or password\"}");
         }
+    }
+
+    private void handleRegister(HttpExchange ex) throws IOException {
+        String body = BaseHandler.readBody(ex);
+        String name = BaseHandler.extract(body, "name").trim();
+        String email = BaseHandler.extract(body, "email").trim();
+        String password = BaseHandler.extract(body, "password").trim();
+
+        if (name.isEmpty() || email.isEmpty() || password.isEmpty()) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Name, email, and password are required\"}");
+            return;
+        }
+        if (name.contains(",") || email.contains(",") || password.contains(",")) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Commas are not allowed in registration fields\"}");
+            return;
+        }
+        if (!email.contains("@") || !email.contains(".")) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Please provide a valid email address\"}");
+            return;
+        }
+        if (password.length() < 4) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Password must be at least 4 characters\"}");
+            return;
+        }
+
+        for (User u : DataStore.users) {
+            if (u.email.equalsIgnoreCase(email)) {
+                BaseHandler.sendResponse(ex, 400, "{\"error\":\"An account with this email already exists\"}");
+                return;
+            }
+        }
+
+        // Public self-registration always creates a customer account
+        User newUser = new User(DataStore.nextUserId++, name, email, password, "customer", 1);
+        DataStore.users.add(newUser);
+        DataStore.userMap.put(newUser.id, newUser);
+        DataStore.saveUsers();
+
+        String token = UUID.randomUUID().toString();
+        DataStore.sessions.put(token, newUser.id);
+        BaseHandler.sendResponse(ex, 201, buildAuthJSON(token, newUser));
+    }
+
+    private static String buildAuthJSON(String token, User u) {
+        return "{\"token\":\"" + escape(token) + "\",\"userId\":" + u.id
+            + ",\"name\":\"" + escape(u.name) + "\",\"email\":\"" + escape(u.email)
+            + "\",\"role\":\"" + escape(u.role) + "\",\"warehouseId\":" + u.warehouseId + "}";
+    }
+
+    private static String escape(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
     }
 
     private void handleLogout(HttpExchange ex) throws IOException {

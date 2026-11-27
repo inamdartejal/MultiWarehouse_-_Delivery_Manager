@@ -5,3 +5,4 @@ id,name,email,password,role,warehouseId
 4,Anita Desai,anita@example.com,customer123,customer,1
 5,Mohan Rao,mohan@delivery.com,delivery123,delivery,1
 6,Sunil Verma,sunil@warehouse.com,worker123,worker,1
+7,Sakshi Santosh Shinde,sakshishinde0923@gmail.com,1234,customer,1

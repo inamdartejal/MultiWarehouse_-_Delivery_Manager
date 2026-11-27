@@ -1,67 +1,231 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login &amp; Customer Registration - Multi-Warehouse &amp; Delivery Manager</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/login.css">
 </head>
 <body>
-  <header><h1>Multi-Warehouse & Delivery Manager</h1></header>
-  <div class="container" style="max-width:400px;">
-    <h2 style="margin-top:40px;">Login</h2>
-    <div id="msg"></div>
-    <form id="loginForm">
-      <label>Email</label>
-      <input type="email" id="email" placeholder="Enter your email" required>
-      <label>Password</label>
-      <input type="password" id="password" placeholder="Enter your password" required>
-      <button type="submit">Login</button>
-    </form>
-    <p style="font-size:12px; color:#777; margin-top:16px;">
-      Demo accounts:<br>
-      Admin: admin@warehouse.com / admin123<br>
-      Manager: ravi@warehouse.com / manager123<br>
-      Worker: priya@warehouse.com / worker123<br>
-      Customer: anita@example.com / customer123<br>
-      Delivery: mohan@delivery.com / delivery123
-    </p>
-  </div>
-  <script>
-    const API = 'http://localhost:8080/api';
+  <header class="login-header">
+    <a href="../index.html" class="header-brand">
+      <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 13L16 4L29 13V28H3V13Z" stroke="#ffffff" stroke-width="2" fill="#34495e"/>
+        <rect x="8" y="16" width="7" height="6" fill="#27ae60" stroke="#ffffff" stroke-width="1.2"/>
+        <rect x="17" y="16" width="7" height="6" fill="#2980b9" stroke="#ffffff" stroke-width="1.2"/>
+        <rect x="12" y="22" width="8" height="6" fill="#e67e22" stroke="#ffffff" stroke-width="1.2"/>
+      </svg>
+      <span>Multi-Warehouse &amp; Delivery Manager</span>
+    </a>
+    <a href="../index.html" class="back-home-link">&larr; Back to Home</a>
+  </header>
 
-    document.getElementById('loginForm').addEventListener('submit', async function(e) {
-      e.preventDefault();
-      const email = document.getElementById('email').value;
-      const password = document.getElementById('password').value;
-      try {
-        const res = await fetch(API + '/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          document.getElementById('msg').innerHTML = '<div class="err">' + (data.error || 'Login failed') + '</div>';
-          return;
-        }
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('role', data.role);
-        localStorage.setItem('userId', data.userId);
-        localStorage.setItem('userName', data.name);
-        localStorage.setItem('userEmail', data.email || email);
-        localStorage.setItem('warehouseId', data.warehouseId || 1);
-        const roleMap = {
-          admin: 'admin-panel.html',
-          manager: 'manager-panel.html',
-          worker: 'worker-panel.html',
-          customer: 'customer-panel.html',
-          delivery: 'delivery-panel.html'
-        };
-        window.location.href = roleMap[data.role] || 'login.html';
-      } catch(err) {
-        document.getElementById('msg').innerHTML = '<div class="err">Cannot connect to server. Is Java backend running?</div>';
-      }
-    });
-  </script>
+  <main class="login-wrapper">
+    <div class="login-card">
+      <div class="login-card-top">
+        <div class="login-logo-box" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 13L16 4L29 13V28H3V13Z" stroke="#ffffff" stroke-width="2" fill="#34495e"/>
+            <rect x="8" y="16" width="7" height="6" fill="#27ae60" stroke="#ffffff" stroke-width="1.2"/>
+            <rect x="17" y="16" width="7" height="6" fill="#2980b9" stroke="#ffffff" stroke-width="1.2"/>
+            <rect x="12" y="22" width="8" height="6" fill="#e67e22" stroke="#ffffff" stroke-width="1.2"/>
+          </svg>
+        </div>
+        <p class="login-project-name">Multi-Warehouse &amp; Delivery Manager</p>
+        <h2 id="authHeading">Welcome Back</h2>
+        <p class="login-subtitle" id="authSubtitle">Sign in to access your dashboard.</p>
+      </div>
+
+      <!-- Mode Switcher: Sign In (All 5 Roles) / Customer Register -->
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tabLoginBtn" class="auth-tab-btn active" role="tab" aria-selected="true">Sign In</button>
+        <button type="button" id="tabRegisterBtn" class="auth-tab-btn" role="tab" aria-selected="false">Customer Register</button>
+      </div>
+
+      <div id="orderIntentNotice" class="order-intent-notice" style="display:none;"></div>
+      <div id="msg" role="alert" aria-live="polite"></div>
+
+      <!-- Centralized Login Form -->
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="form-field">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="Enter your email address"
+            autocomplete="email"
+            required
+          >
+          <div id="emailError" class="field-error"></div>
+        </div>
+
+        <div class="form-field">
+          <label for="password">Password</label>
+          <div class="password-input-wrap">
+            <input
+              type="password"
+              id="password"
+              name="password"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              required
+            >
+            <button
+              type="button"
+              id="togglePasswordBtn"
+              class="toggle-password-btn"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              Show
+            </button>
+          </div>
+          <div id="passwordError" class="field-error"></div>
+        </div>
+
+        <div class="login-options">
+          <label class="remember-label" for="rememberMe">
+            <input type="checkbox" id="rememberMe">
+            <span>Remember my email</span>
+          </label>
+        </div>
+
+        <button type="submit" id="loginBtn" class="login-submit-btn">
+          <span class="btn-spinner" id="loginSpinner" style="display:none;" aria-hidden="true"></span>
+          <span id="loginBtnText">Login</span>
+        </button>
+      </form>
+
+      <!-- Direct Customer Registration Form -->
+      <form id="registerForm" class="login-form" style="display:none;" novalidate>
+        <div class="form-field">
+          <label for="regName">Full Name</label>
+          <input
+            type="text"
+            id="regName"
+            name="name"
+            placeholder="Enter your full name"
+            autocomplete="name"
+            required
+          >
+          <div id="regNameError" class="field-error"></div>
+        </div>
+
+        <div class="form-field">
+          <label for="regEmail">Email</label>
+          <input
+            type="email"
+            id="regEmail"
+            name="email"
+            placeholder="Enter your email address"
+            autocomplete="email"
+            required
+          >
+          <div id="regEmailError" class="field-error"></div>
+        </div>
+
+        <div class="form-field">
+          <label for="regPassword">Password</label>
+          <div class="password-input-wrap">
+            <input
+              type="password"
+              id="regPassword"
+              name="password"
+              placeholder="Create a password (min 4 chars)"
+              autocomplete="new-password"
+              required
+            >
+            <button
+              type="button"
+              id="toggleRegPasswordBtn"
+              class="toggle-password-btn"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              Show
+            </button>
+          </div>
+          <div id="regPasswordError" class="field-error"></div>
+        </div>
+
+        <div class="form-field">
+          <label for="regConfirmPassword">Confirm Password</label>
+          <input
+            type="password"
+            id="regConfirmPassword"
+            name="confirmPassword"
+            placeholder="Re-enter your password"
+            autocomplete="new-password"
+            required
+          >
+          <div id="regConfirmError" class="field-error"></div>
+        </div>
+
+        <button type="submit" id="registerBtn" class="login-submit-btn">
+          <span class="btn-spinner" id="registerSpinner" style="display:none;" aria-hidden="true"></span>
+          <span id="registerBtnText">Create Customer Account</span>
+        </button>
+      </form>
+
+      <div class="login-footer-note">
+        <p id="footerRoleHint">Your account role is identified automatically upon sign in.</p>
+        <a href="../index.html" class="back-link-inline">&larr; Back to Home</a>
+      </div>
+    </div>
+
+    <!-- Sample / Example Login Credentials for All 5 Roles -->
+    <section class="demo-accounts-card" aria-label="Example login credentials">
+      <h3>Example Login Credentials (All 5 Roles)</h3>
+      <p class="demo-hint">Enter any account email and password below &mdash; you will be routed automatically to its dashboard.</p>
+      <div class="demo-table-wrap">
+        <table class="demo-table">
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>Email (Username)</th>
+              <th>Password</th>
+              <th>Quick Fill</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Admin</strong></td>
+              <td><code>admin@warehouse.com</code></td>
+              <td><code>admin123</code></td>
+              <td><button type="button" class="small fill-demo-btn" data-email="admin@warehouse.com" data-pass="admin123">Fill</button></td>
+            </tr>
+            <tr>
+              <td><strong>Manager</strong></td>
+              <td><code>ravi@warehouse.com</code></td>
+              <td><code>manager123</code></td>
+              <td><button type="button" class="small fill-demo-btn" data-email="ravi@warehouse.com" data-pass="manager123">Fill</button></td>
+            </tr>
+            <tr>
+              <td><strong>Worker</strong></td>
+              <td><code>priya@warehouse.com</code></td>
+              <td><code>worker123</code></td>
+              <td><button type="button" class="small fill-demo-btn" data-email="priya@warehouse.com" data-pass="worker123">Fill</button></td>
+            </tr>
+            <tr>
+              <td><strong>Customer</strong></td>
+              <td><code>anita@example.com</code></td>
+              <td><code>customer123</code></td>
+              <td><button type="button" class="small fill-demo-btn" data-email="anita@example.com" data-pass="customer123">Fill</button></td>
+            </tr>
+            <tr>
+              <td><strong>Delivery Partner</strong></td>
+              <td><code>mohan@delivery.com</code></td>
+              <td><code>delivery123</code></td>
+              <td><button type="button" class="small fill-demo-btn" data-email="mohan@delivery.com" data-pass="delivery123">Fill</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/login.js"></script>
 </body>
 </html>

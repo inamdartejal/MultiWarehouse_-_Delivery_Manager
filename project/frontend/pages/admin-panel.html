@@ -26,7 +26,6 @@
         <h3>Add New Product</h3>
         <label>Name</label><input type="text" id="pName" required>
         <label>Price (₹)</label><input type="number" id="pPrice" step="0.01" required>
-        <label>Stock Quantity</label><input type="number" id="pStock" required>
         <label>Warehouse ID</label><input type="number" id="pWarehouse" required>
         <label>Category</label><input type="text" id="pCategory" required>
         <button type="submit" class="green">Add Product</button>
@@ -53,13 +52,12 @@
       <table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr></thead>
         <tbody id="userTable"></tbody></table>
       <form id="addUserForm">
-        <h3>Add New User</h3>
+        <h3>Add New Staff User</h3>
         <label>Name</label><input type="text" id="uName" required>
         <label>Email</label><input type="email" id="uEmail" required>
         <label>Password</label><input type="password" id="uPassword" required>
         <label>Role</label>
         <select id="uRole">
-          <option value="customer">Customer</option>
           <option value="manager">Manager</option>
           <option value="worker">Worker</option>
           <option value="delivery">Delivery Partner</option>
@@ -145,7 +143,6 @@
       const body = {
         name: document.getElementById('pName').value,
         price: parseFloat(document.getElementById('pPrice').value),
-        stockQty: parseInt(document.getElementById('pStock').value),
         warehouseId: parseInt(document.getElementById('pWarehouse').value),
         category: document.getElementById('pCategory').value
       };

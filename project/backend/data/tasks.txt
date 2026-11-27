@@ -7,3 +7,5 @@ id,orderId,workerId,status,notes
 6,7,3,REJECTED,Forklift maintenance in aisle
 7,7,3,DONE,Check seals
 8,4,3,DONE,
+9,8,3,DONE,shelf2
+10,9,3,DONE,dsf

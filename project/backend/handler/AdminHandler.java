@@ -71,10 +71,15 @@ public class AdminHandler implements HttpHandler {
             return;
         }
 
-        // Validate role
+        if ("customer".equals(role)) {
+            BaseHandler.sendResponse(ex, 403, "{\"error\":\"Forbidden: Customers must register directly on the website\"}");
+            return;
+        }
+
+        // Validate staff role
         if (!role.equals("admin") && !role.equals("manager") && !role.equals("worker") &&
-            !role.equals("customer") && !role.equals("delivery")) {
-            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Invalid role. Must be admin, manager, worker, customer, or delivery\"}");
+            !role.equals("delivery")) {
+            BaseHandler.sendResponse(ex, 400, "{\"error\":\"Invalid role. Must be admin, manager, worker, or delivery\"}");
             return;
         }
 
